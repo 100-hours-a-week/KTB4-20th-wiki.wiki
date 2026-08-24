@@ -35,13 +35,12 @@
 
 | 이름 | 역할 | 주요 업무 |
 |------------------|------|------------|
-| 이름 (예: void.yeon) | 백엔드 | - |
-| 이름 | AI | whale.lim |
-| 이름 | AI | ella.byun |
-| 이름 | 풀스택 | elin.kim |
-| 이름 | 풀스택 | won.koo |
-| 이름 | 클라우드 | daniel.jo |
-| 이름 | 클라우드 | liam.kim |
+| whale.lim | AI |  |
+| ella.byun | AI |  |
+| elin.kim | 풀스택 |  |
+| won.koo | 풀스택 |  |
+| daniel.jo | 클라우드 |  |
+| liam.kim | 클라우드 |  |
 
 <br>
 
