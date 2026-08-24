@@ -71,7 +71,7 @@
 <br>
 
 ## API 명세서
-- [Google Sheet](https://docs.google.com/spreadsheets/d/1JxqHFzYMT0MO2KGolo6zTV-35YXnZbOCrEV_iQb3C0o/edit?gid=0#gid=0)
+- [Google Sheet](https://docs.google.com/spreadsheets/d/1X5Mq0ZuGTAfnt-thmlm87TIxeBzQsquIyTHDK6G6zAw/edit?gid=1878554884#gid=1878554884)
 
 <br>
 
