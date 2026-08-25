@@ -48,8 +48,8 @@
 
 | 분류 | 기술 |
 |------|------|
-| Frontend | 미정 |
-| Backend | 미정 |
+| Frontend | React, TypeScript, Vite |
+| Backend | Java, Spring Boot, Spring Security, JPA |
 | AI Server | Python, FastAPI, LLM |
 | 지도/장소 데이터 | 카카오맵 API |
 | DevOps | 미정 |
