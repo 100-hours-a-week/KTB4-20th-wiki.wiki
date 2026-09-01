@@ -2,7 +2,7 @@
 
 - [[홈|Home]]
 - [[클라우드 위키|Cloud-Wiki]]
-  - [[EC2 DockerCompose 기반 초기 배포 설계|EC2-DockerCompose-기반-초기-배포-설계]]
+  - [[CLOUD 1단계: 단일 EC2와 DockerCompose 기반 초기 배포 설계|EC2-DockerCompose-기반-초기-배포-설계]]
 - [[프론트엔드 위키|Frontend-Wiki]]
 - [[백엔드 위키|Backend-Wiki]]
 - [[AI 위키|AI-Wiki]]
