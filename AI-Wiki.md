@@ -59,32 +59,26 @@ import 순서 |
 > 예시 
 <br>
 
-** 커밋 메시지는 type: message 형식을 따르며, 아래의 규칙을 따릅니다. **  
+** 커밋 메시지는 `type: message` 형식을 따르며, 아래 규칙을 따릅니다. **  
 
 **제목 규칙**
 
-- 제목은 다음 대소문자 스타일 중 하나를 따라야 합니다:
-    - sentence-case
-    - start-case
-    - pascal-case
-    - upper-case
-    - lower-case
 - 제목 끝에 마침표(.)를 사용하지 않습니다.
 - 제목은 최소 5자 이상이어야 합니다.
 - 전체 헤더는 72자를 초과하지 않아야 합니다.
+- scope는 변경이 발생한 모듈명을 적습니다 (예: rag_core, 결과기).
+- `(#이슈번호)`는 이슈와 연결될 때만 붙이는 선택사항입니다.
+
 
 타입 | 설명
 -- | --
-build | 
-chore | 
-content | 
-docs | 
-feat | 
-fix | 
-refactor | 
-style | 
-test | 
-deploy | 
+feat | 기능 구현
+fix | 버그 수정
+refactor | 동작 변경 없는 구조 개선
+docs | 문서 작성
+chore | 설정·환경 등 잡무
+test | 테스트 코드
+build | 패키지·라이브러리 설치 등
 
 #### 커밋 메시지 형식
 <pre><code>type: 제목 (#이슈번호)
@@ -94,18 +88,20 @@ deploy |
 </code></pre>
 
 예시
-<pre><code>feat: 기능 요약 (#이슈번호)
+<pre><code>feat: 검색 로직 구현 (#12)
 
-기능에 대한 간단한 설명 추가
+벡터 검색 결과 상위 k개 반환 기능 추가
 
 </code></pre>
 
 ### 4. 추가 규칙
-> 예시 <br>
+ 
 <ul>
-<li>PR 제목은 커밋 메시지와 동일한 형식을 유지합니다.</li>
+<li>PR 제목은 커밋 메시지와 동일한 형식(<code>type: message</code>)을 따르며, 여러 커밋을 대표하는 요약으로 작성합니다.</li>
+<li>여러 type이 섞인 경우 PR의 주된 목적에 해당하는 type을 채택합니다.</li>
 <li>한 번의 PR은 하나의 목적을 가져야 합니다.</li>
 <li>코드 리뷰를 거친 후 병합을 수행합니다.</li>
+<li>커밋 전 Ruff를 실행합니다 (<code>ruff check --fix .</code> 후 <code>ruff format .</code>).</li>
 </ul>
 <p>이 컨벤션을 준수하여 팀의 코드 품질을 유지하고 원활한 협업을 진행합시다!</p>
 <!-- notionvc: template-id-placeholder -->
