@@ -31,22 +31,18 @@
 
 ### 로컬 모델 변경 우선순위 선정 및 이유
 
-<html><head></head><body><p><strong>표 167. 로컬 모델 전환 우선순위</strong></p>
+표 167. 로컬 모델 전환 우선순위
+우선순위 | 엔드포인트 | 실시간 제약 | GPU 부하 요인 | 선택
+-- | -- | -- | -- | --
+1 | photomissions/verify | 상 | 상 | ✅
+2 | itineraries/generate | 상 | 중 | ✅
+3 | photomissions/generate | 하 | 중 | (후순위)
+4 | itineraries/revalidate | 하 | 하 | (후순위)
 
-우선순위 | 엔드포인트 | 실시간 제약 | GPU 부하 요인
--- | -- | -- | --
-1 | photomissions/verify | 상 | 상
-2 | itineraries/generate | 상 | 중
-3 | photomissions/generate | 하 | 중
-4 | itineraries/revalidate | 하 | 하
+선정 이유
+1순위 — photomissions/verify: 사용자가 여행 중 사진을 찍고 그 자리에서 판정 결과를 기다리는 구조라 실시간 제약이 가장 큼. 동시에 입력이 이미지라는 무거운 모달리티를 다루는 Vision-Language Model이 필요해서, 양자화를 적용해도 정확도를 유지하기가 까다로움. 두 요인이 겹쳐 네 엔드포인트 중 가장 먼저, 가장 신중하게 최적화가 필요함.
 
-
-<p><strong>세부 내용 (줄글)</strong></p>
-<p><strong>1순위 — photomissions/verify</strong>: 사용자가 여행 중 사진을 찍고 그 자리에서 판정 결과를 기다리는 구조라 실시간 제약이 가장 큼. 동시에 입력이 이미지라는 무거운 모달리티를 다루는 Vision-Language Model이 필요해서, 양자화를 적용해도 정확도를 유지하기가 까다로움. 두 요인이 겹쳐 네 엔드포인트 중 가장 먼저, 가장 신중하게 최적화가 필요함.</p>
-<p><strong>2순위 — itineraries/generate</strong>: 그룹장이 버튼을 누르고 화면 앞에서 결과를 기다리는 구조라 실시간 제약은 1순위와 동일하게 높음. 다만 입력이 순수 텍스트·숫자(취향 벡터)라 이미지 인코딩 부담이 없어 GPU 부하는 중간 수준으로 낮아짐. 서비스 핵심 기능이라는 점에서 최적화 우선순위는 높지만, 다루기 자체는 1순위보다 수월함.</p>
-<p><strong>3순위 — photomissions/generate</strong>: 일정 확정 직후 한 번 호출되고 사용자가 결과를 즉시 보지 않아도 되는 구조라 실시간 제약이 낮음. 다만 여전히 LLM을 통한 텍스트 생성이 필요해 GPU 부하는 중간 수준으로 유지됨.</p>
-<p><strong>4순위 — itineraries/revalidate</strong>: D-1 새벽에 배치로 실행되고 결과를 기다리는 사용자가 없어 실시간 제약이 가장 낮음. 처리 시간이 서비스 체감 품질에 영향을 주지 않아 GPU 부하 요인도 상대적으로 여유롭게 다룰 수 있음.</p></body></html>
-
+2순위 — itineraries/generate: 그룹장이 버튼을 누르고 화면 앞에서 결과를 기다리는 구조라 실시간 제약은 1순위와 동일하게 높음. 다만 입력이 순수 텍스트·숫자(취향 벡터)라 이미지 인코딩 부담이 없어 GPU 부하는 중간 수준으로 낮아짐. 서비스 핵심 기능이라는 점에서 최적화 우선순위는 높지만, 다루기 자체는 1순위보다 수월함.
 
 ## 제출 항목
 - 🚧 기존 모델의 추론 성능 지표 (동일한 조건에서 latency, throughput 확인)
