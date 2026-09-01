@@ -31,29 +31,28 @@
 
 설정 항목 | 값 | 설명
 -- | -- | --
-charset | utf-8 | 
-end_of_line | lf | 
-indent_style | space | 
-insert_final_newline | true | 
-trim_trailing_whitespace | true | 
-max_line_length | 120 | 
+charset | utf-8 | 문자 인코딩
+end_of_line | lf | 줄바꿈 문자
+indent_style | space | 들여쓰기 방식
+insert_final_newline | true | 파일 끝 개행 추가
+trim_trailing_whitespace | true | 줄 끝 공백 제거
+max_line_length | 88 | 최대 줄 길이
 
 ### 2. Ruff 설정
-> 예시 <br>
-
+ 
 항목 | 규칙
 -- | --
-클래스명 | 
-변수명 및 메서드명 | 
-상수명 | 
-패키지명 | 
-탭 사용 | 
-줄 바꿈 | 
-최대 라인 길이 | 
-제어문 블록 {} | 
-연산자 배치 | 
-import 순서 | 
-주석 스타일 | 
+클래스명 | PascalCase
+변수명 및 메서드명 | snake_case
+상수명 | UPPER_SNAKE_CASE
+모듈명 | snake_case (소문자)
+탭 사용 | space 사용 (탭 미사용)
+줄 바꿈 | LF
+최대 라인 길이 | 88
+들여쓰기 | 4칸
+연산자 배치 | 연산자 앞뒤 공백 1칸
+import 순서 | 표준 → 서드파티 → 로컬 (isort)
+주석 스타일 | # 뒤 공백 1칸
 
 ### 3. 커밋 메시지 컨벤션
 > 예시 
