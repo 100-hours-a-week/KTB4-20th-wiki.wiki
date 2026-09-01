@@ -1,7 +1,7 @@
-# 플랜잇(PlanIt) Backend Wiki
+# 플랜잇(PlanIt) AI Wiki
 
 ### [서비스 바로가기](여기에_서비스_URL_삽입)
-[Backend Repository](여기에_백엔드_레포_URL_삽입)
+[AI Repository](여기에_백엔드_레포_URL_삽입)
 
 <br />
 
@@ -38,7 +38,7 @@ insert_final_newline | true |
 trim_trailing_whitespace | true | 
 max_line_length | 120 | 
 
-### 2. CheckStyle 설정
+### 2. Ruff 설정
 > 예시 <br>
 
 항목 | 규칙
@@ -136,11 +136,3 @@ deploy |
 
 ## 코드 품질 관리 도구
 > 예시 <br>
-
-| 도구 | 역할 | 목적 |
-|------|-------------|-------------|
-| .editorconfig |  |  |
-| Checkstyle |  |  |
-| JaCoCo |  |  |
-| Java Test Fixtures |  |  |
-| SonarQube |  |  |
