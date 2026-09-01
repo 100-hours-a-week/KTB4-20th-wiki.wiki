@@ -34,10 +34,10 @@
 표 167. 로컬 모델 전환 우선순위
 우선순위 | 엔드포인트 | 실시간 제약 | GPU 부하 요인 | 선택
 -- | -- | -- | -- | --
-1 | photomissions/verify | 상 | 상 | ✅
-2 | itineraries/generate | 상 | 중 | ✅
-3 | photomissions/generate | 하 | 중 | (후순위)
-4 | itineraries/revalidate | 하 | 하 | (후순위)
+1 | `photomissions/verify` | 상 | 상 | ✅
+2 | `itineraries/generate` | 상 | 중 | ✅
+3 | `photomissions/generate` | 하 | 중 | (후순위)
+4 | `itineraries/revalidate` | 하 | 하 | (후순위)
 
 선정 이유
 
