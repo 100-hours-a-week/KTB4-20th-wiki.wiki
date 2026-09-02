@@ -36,8 +36,9 @@
 -- | -- | -- | -- | --
 1 | `photomissions/verify` | 상 | 상 | ✅
 2 | `itineraries/generate` | 상 | 중 | ✅
-3 | `photomissions/generate` | 하 | 중 | (후순위)
-4 | `itineraries/revalidate` | 하 | 하 | (후순위)
+3 | `itineraries/{itinerary_id}/generate` | 상 | 중 | ✅
+4 | `photomissions/generate` | 하 | 중 | (후순위)
+5 | `itineraries/revalidate` | 하 | 하 | (후순위)
 
 <strong>선정 이유</strong>
 
@@ -112,6 +113,8 @@
 
 ---
 <strong>배치 처리 여부</strong>
+
+
 
 ---
 <strong>프로파일링 계획</strong>
