@@ -26,33 +26,30 @@ AI 서버는 백엔드와 분리된 내부 서비스로 운영한다. 이 분리
 
 ### 엔드포인트 목록
 
-/v1/은 API 계약 버전이며, 팀 내부에서 쓰는 "v1/v2/v3"(1차/2차/3차 배포 로드맵)와는 다릅니다.
-
 | 엔드포인트 | 기능 |
 |---|---|
-| `POST /v1/itineraries/generate` | 그룹 멤버들의 취향 데이터를 받아, AI가 장소를 추천하고 최적 동선을 생성해 반환. 핵심 엔드포인트 |
-| `POST /v1/itineraries/{itinerary_id}/regenerate` | 장소 추가/삭제, 또는 멤버 나감·탈퇴 후 그룹 취향 반영률을 유지한 채 동선을 재조정 |
-| `POST /v1/photomissions/generate` | 확정된 동선과 그룹 취향을 바탕으로 포토미션 목록 생성 |
-| `POST /v1/photomissions/{mission_id}/verify` | 제출된 사진을 Vision 기반으로 판정(성공/재시도유도/실패) |
-| `POST /v1/itineraries/{itinerary_id}/revalidate` | 출발 전날(D-1) 배치로 날씨를 반영해 문제되는 장소를 대체 제안 |
+| `POST /itineraries/generate` | 그룹 멤버들의 취향 데이터를 받아, AI가 장소를 추천하고 최적 동선을 생성해 반환. 핵심 엔드포인트 |
+| `POST /itineraries/{itinerary_id}/regenerate` | 장소 추가/삭제, 또는 멤버 나감·탈퇴 후 그룹 취향 반영률을 유지한 채 동선을 재조정 |
+| `POST /photomissions/generate` | 확정된 동선과 그룹 취향을 바탕으로 포토미션 목록 생성 |
+| `POST /photomissions/{mission_id}/verify` | 제출된 사진을 Vision 기반으로 판정(성공/재시도유도/실패) |
+| `POST /itineraries/{itinerary_id}/revalidate` | 출발 전날(D-1) 배치로 날씨를 반영해 문제되는 장소를 대체 제안 |
 
-가장 자주 호출되는 `/v1/itineraries/generate`를 기준으로 상세 스펙을 정리한다.
+가장 자주 호출되는 `/itineraries/generate`를 기준으로 상세 스펙을 정리한다.
 
 ## ✅ API의 입력(JSON 혹은 Proto 메시지 등)과 출력 형식에 대한 명세서 (스키마, 예시 포함)
 
-### 입력 (`POST /v1/itineraries/generate`)
+### 입력 (`POST /itineraries/generate`)
 
 ```json
 {
   "room_id": "room_20260826_001",
   "region": "경주",
   "date_range": { "start": "2026-08-26", "end": "2026-08-26" },
-  "budget_total": 300000,
   "members": [
     {
       "user_id": "u_daniel",
       "nickname": "Daniel",
-      "category_scores": {
+      "survey_result": {
         "문화_역사": 4,
         "자연_힐링": 2,
         "미식": 5,
@@ -65,7 +62,7 @@ AI 서버는 백엔드와 분리된 내부 서비스로 운영한다. 이 분리
     {
       "user_id": "u_jiyoung",
       "nickname": "지영",
-      "category_scores": {
+      "survey_result": {
         "문화_역사": 5,
         "자연_힐링": 3,
         "미식": 2,
@@ -79,7 +76,7 @@ AI 서버는 백엔드와 분리된 내부 서비스로 운영한다. 이 분리
 }
 ```
 
-- `category_scores`: 카테고리별 5점 리커트 척도 응답 (문화·역사/자연·힐링/미식/액티비티/편의·쇼핑)
+- `survey_result`: 카테고리별 5점 리커트 척도 응답 (문화·역사/자연·힐링/미식/액티비티/편의·쇼핑)
 - `deal_breakers`: 태그 형태의 절대 기피 항목. 후보 장소에서 완전히 제외된다.
 - `must_visit`: 자유 검색으로 추가한 필수 방문지. 최소 만족이 보장된다.
 
@@ -109,7 +106,7 @@ AI 서버는 백엔드와 분리된 내부 서비스로 운영한다. 이 분리
       "distance_to_next_m": 40,
       "selected_for": ["u_jiyoung"],
       "matched_preferences": ["문화_역사"],
-      "reason": "지영님의 '문화·역사' 취향이 반영됐어요"
+      "reason": "지영님과 채령님의 '문화·역사' 취향이 반영됐어요"
     }
   ],
   "preference_scores": {
@@ -136,7 +133,7 @@ AI 서버는 백엔드와 분리된 내부 서비스로 운영한다. 이 분리
 
 핵심 엔드포인트만큼 상세하진 않지만, 나머지 4개도 요청/응답 필드는 아래처럼 정의한다.
 
-**`POST /v1/itineraries/{itinerary_id}/regenerate`**
+**`POST /itineraries/{itinerary_id}/regenerate`**
 ```json
 // 요청
 {
@@ -155,7 +152,7 @@ AI 서버는 백엔드와 분리된 내부 서비스로 운영한다. 이 분리
 - `trigger`: `place_added` | `place_removed` | `member_left` | `member_removed` 중 하나. 왜 재조정이 필요해졌는지를 명시해 로그·디버깅에 쓴다.
 - 응답이 `generate`와 완전히 같은 이유: 재조정도 결국 바뀐 조건으로 동선을 다시 만드는 것이라 새 스키마를 따로 만들 이유가 없다.
 
-**`POST /v1/photomissions/generate`**
+**`POST /photomissions/generate`**
 ```json
 // 요청
 { "itinerary_id": "it_20260826_001" }
@@ -182,7 +179,7 @@ AI 서버는 백엔드와 분리된 내부 서비스로 운영한다. 이 분리
 - `scope`가 `group`이면 멤버 1명만 완료해도 전체 완료 처리, `individual`이면 각자 완료해야 한다.
 - `description`엔 의도적으로 인원수를 넣지 않는다. 등록 인원과 실제 참여 인원이 다를 수 있어서(예: 일정 겹침으로 일부만 참여), 인원수를 박아넣으면 문구 자체가 틀린 말이 될 수 있다.
 
-**`POST /v1/photomissions/{mission_id}/verify`**
+**`POST /photomissions/{mission_id}/verify`**
 ```json
 // 요청
 { "image_url": "https://cdn.planit.internal/uploads/xyz.jpg" }
@@ -199,7 +196,7 @@ AI 서버는 백엔드와 분리된 내부 서비스로 운영한다. 이 분리
 - `result`: `success` | `retry` | `fail` 3단계. 이분법(성공/실패)이 아니라 애매한 신뢰도 구간을 `retry`로 따로 둔다.
 - `landmark`: 랜드마크 인식에 성공했을 때만 채워지는 nullable 필드.
 
-**`POST /v1/itineraries/{itinerary_id}/revalidate`**
+**`POST /itineraries/{itinerary_id}/revalidate`**
 ```json
 // 요청
 { "check_date": "2026-08-25" }
@@ -227,21 +224,21 @@ AI 서버는 백엔드와 분리된 내부 서비스로 운영한다. 이 분리
 [프론트엔드] → [백엔드 서버]  --(내부 API, 위 엔드포인트)-->  [AI 서버]
                     ▲                                    │
                     │ (2) 영업시간 배치 조회                 │
-                    │  Phase 4: /internal/v1/places/     ▼
+                    │  Phase 4: /internal/places/     ▼
                     │  opening-hours:batchGet         [LLM Provider]
                     └──────────────────────────────   [지도/장소 API] (1) 후보 검색
 ```
 
 백엔드는 여행방·설문 데이터를 모아 위 입력 스키마로 변환해 AI 서버를 호출하고, 응답을 그대로 저장했다가 프론트엔드에 전달한다. AI 서버는 사용자에게 직접 노출되지 않는 내부 서비스이며, 백엔드-AI 서버 간 통신은 Bearer 토큰으로 인증한다.
 
-**호출 방향이 한 곳에서 뒤집힌다.** `/v1/itineraries/generate` 처리 중 AI 서버는 (1) 지도 API로 후보 장소를 실시간 검색한 뒤, (2) 후보들의 영업시간을 확인하려고 백엔드가 제공하는 Phase 4 조회 API(`/internal/v1/places/opening-hours:batchGet`, 장소 영업시간 데이터 파이프라인 문서 참고)를 호출한다. 이 지점만 AI→백엔드 방향이라, 백엔드가 API를 설계할 때 "우리도 AI 서버로부터 호출을 받는 엔드포인트가 하나 있다"는 걸 알고 있어야 한다.
+**호출 방향이 한 곳에서 뒤집힌다.** `/itineraries/generate` 처리 중 AI 서버는 (1) 지도 API로 후보 장소를 실시간 검색한 뒤, (2) 후보들의 영업시간을 확인하려고 백엔드가 제공하는 Phase 4 조회 API(`/internal/places/opening-hours:batchGet`, 장소 영업시간 데이터 파이프라인 문서 참고)를 호출한다. 이 지점만 AI→백엔드 방향이라, 백엔드가 API를 설계할 때 "우리도 AI 서버로부터 호출을 받는 엔드포인트가 하나 있다"는 걸 알고 있어야 한다.
 
 ## ✅ API 호출 예시와 예시 응답 (테스트를 통해 확인한 결과)
 
 ### 호출 예시
 
 ```bash
-curl -X POST https://ai.planit.internal/v1/itineraries/generate \
+curl -X POST https://ai.planit.internal/itineraries/generate \
   -H "Authorization: Bearer <internal-service-token>" \
   -H "Content-Type: application/json" \
   -d '{ "room_id": "room_20260826_001", "region": "경주", ... }'
