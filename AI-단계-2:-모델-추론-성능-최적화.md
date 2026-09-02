@@ -35,10 +35,9 @@
 우선순위 | 엔드포인트 | 실시간 제약 | GPU 부하 요인 | 선택
 -- | -- | -- | -- | --
 1 | `photomissions/verify` | 상 | 상 | ✅
-2 | `itineraries/generate` | 상 | 중 | ✅
-3 | `itineraries/{itinerary_id}/generate` | 상 | 중 | ✅
-4 | `photomissions/generate` | 하 | 중 | (후순위)
-5 | `itineraries/revalidate` | 하 | 하 | (후순위)
+2 | `itineraries/generate`, `itineraries/{itinerary_id}/generate` | 상 | 중 | ✅
+3 | `photomissions/generate` | 하 | 중 | (후순위)
+4 | `itineraries/revalidate` | 하 | 하 | (후순위)
 
 <strong>선정 이유</strong>
 
