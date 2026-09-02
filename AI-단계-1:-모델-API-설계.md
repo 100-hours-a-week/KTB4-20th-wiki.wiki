@@ -106,7 +106,7 @@ AI 서버는 백엔드와 분리된 내부 서비스로 운영한다. 이 분리
       "distance_to_next_m": 40,
       "selected_for": ["u_jiyoung"],
       "matched_preferences": ["문화_역사"],
-      "reason": "지영님과 채령님의 '문화·역사' 취향이 반영됐어요"
+      "reason": "지영님의 '문화·역사' 취향이 반영됐어요"
     }
   ],
   "preference_scores": {
