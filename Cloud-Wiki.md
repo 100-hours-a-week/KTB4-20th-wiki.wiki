@@ -99,6 +99,6 @@ DAU 10명과 사용자당 일평균 42회의 API 호출을 기준으로 월 호�
   [Azure 크레딧 정책](https://azure.microsoft.com/ko-kr/pricing/purchase-options/azure-account) <br>
   [Azure VM 가격표](https://azure.microsoft.com/ko-kr/pricing/details/postgresql/flexible-server/#pricing)
 
-- GCP CE e2-medium 기준 월 $43 부과, 300 크레딧 지급되며 90일간 유효
+- GCP CE e2-medium 기준 월 $43 부과, 300 크레딧 지급되며 90일간 유효 <br>
   [GCP 크레딧 정책](https://docs.cloud.google.com/free/docs/free-cloud-features?hl=ko)
   [GCP CE 가격 계산기](https://cloud.google.com/products/calculator?dl=CjhDaVEzTVRNd1pXRmhOQzFtWTJFeExUUTNPRGd0WVdKaE5pMDBOMkkyT1dWbU4yVmtNbU1RQVE9PRAIGiRCRjIwRTY2NS1ERTkzLTQ4MzMtOTQ3Mi0zOTNEODIzNTY1OUM)
