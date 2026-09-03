@@ -82,23 +82,71 @@ DAU 10명과 사용자당 일평균 42회의 API 호출을 기준으로 월 호�
 <br />
 
 ## 1.3 서버 구성 요소
-### 1.3.1 인프라 환경 선택: 클라우드
+### 1.3.1 인프라 환경: 클라우드
 - 초기 인프라 예산이 30만원이기 때문에 네트워크 장비를 직접 구매하기 어렵습니다. 
   - 클라우드는 장비를 구매하지 않고 사용한 만큼만 비용을 지불할 수 있습니다.
 - 초기 스타트업은 인프라 구축보다 서비스를 빠르게 출시하고 사용자 반응을 확인하는 것이 중요합니다.
   - 클라우드를 이용하면 서버 구축에 드는 시간을 줄일 수 있습니다.
 
-### 1.3.2 클라우드 플랫폼 선택: AWS
+### 1.3.2 클라우드 플랫폼: AWS
+서비스에 필요한 필수 기능들은 모든 플랫폼이 충족하므로 가격 기준으로 선정했습니다.
 - AWS EC2(t3.medium 1대) 기준 월 $37 부과, 크레딧 미션 수행 시 200 크레딧 지급되며 6개월 간 유효 
   - 스타트업 MVP 프리셋 (EC2, S3, RDS, CloudWatch) 기준 월 $41
   - EC2를 2대로 설정하면 $77, EC2를 3대로 설정하면 $114
 
+  [AWS 크레딧 정책](https://aws.amazon.com/ko/free/) <br>
   [AWS 비용 계산기](https://www.mowatool.com/calculators/science/aws-cost)
-- Azure VM B2s 기준 월 $50 부과, 200 크레딧 지급되며 30일간 유효
+
+- Azure VM (B2s 1대) 기준 월 $50 부과, 200 크레딧 지급되며 30일간 유효
 
   [Azure 크레딧 정책](https://azure.microsoft.com/ko-kr/pricing/purchase-options/azure-account) <br>
   [Azure VM 가격표](https://azure.microsoft.com/ko-kr/pricing/details/postgresql/flexible-server/#pricing)
 
-- GCP CE e2-medium 기준 월 $43 부과, 300 크레딧 지급되며 90일간 유효 <br>
-  [GCP 크레딧 정책](https://docs.cloud.google.com/free/docs/free-cloud-features?hl=ko)
+- GCP CE (e2-medium 1대) 기준 월 $43 부과, 300 크레딧 지급되며 90일간 유효 <br>
+
+  [GCP 크레딧 정책](https://docs.cloud.google.com/free/docs/free-cloud-features?hl=ko) <br>
   [GCP CE 가격 계산기](https://cloud.google.com/products/calculator?dl=CjhDaVEzTVRNd1pXRmhOQzFtWTJFeExUUTNPRGd0WVdKaE5pMDBOMkkyT1dWbU4yVmtNbU1RQVE9PRAIGiRCRjIwRTY2NS1ERTkzLTQ4MzMtOTQ3Mi0zOTNEODIzNTY1OUM)
+
+### 1.3.3 VPC
+초기부터 VPC를 사용하겠습니다. 우리 서비스는 사용자 정보와 여행 참여자의 취향, 여행 일정, 채팅 내용 등을 저장합니다. 이러한 데이터를 저장하는 데이터베이스가 인터넷에서 직접 접근할 수 있는 상태라면 정보 유출의 위험이 있습니다.
+
+- Public Subnet: 사용자 요청을 받을 수 있는 애플리케이션 서버를 배치
+- Private Subnet: 인터넷과 연결되지 않는 데이터베이스 배치
+
+### 1.3.4 IAM
+인프라를 담당하는 인원은 1명으로 역할 단위로 권한을 관리할 필요는 없지만 필수 권한을 모두 부여한 관리자용 계정을 생성해야합니다. 루트 계정은 AWS의 모든 자원을 삭제하거나 결제 정보를 수정할 수 있기 때문에 평소에 작업을 루트 계정으로 하면 계정이 유출되었을 때 피해가 계정 전체로 퍼집니다. 
+
+### 1.3.5 보안그룹
+- HTTP(80): HTTP 요청을 HTTPS로 전환하거나 인증서 발급을 위함
+- HTTPS(443): 사용자 요청과 Web Socket 연결을 받기 위함
+- SSH(22): 인스턴스 내부 설정을 위한 통로로 사용하기 위함
+
+### 1.3.6 Route 53
+현재 단계에서는 Route 53을 도입하지 않습니다. 우리 서비스는 MAU 100명, 순간 피크 약 0.0462 RPS 규모이며 외부 요청을 받는 서버도 애플리케이션 EC2 한 대이므로 가비아 DNS에서 서비스 도메인을 애플리케이션 EC2의 Elastic IP에 연결하는 것만으로 충분하다고 판단했습니다.
+
+### 1.3.7 EC2
+EC2 범용 인스턴스인 t3.medium 1대 -> 2대를 사용하겠습니다. 
+- t3.medium은 2vCPU 인데 지속 성능이 20% 0.4 vCPU 입니다.
+- 요청 한 건이 CPU를 1초 동안 사용한다고 가정하면 필요한 CPU는 0.0462 vCPU입니다.
+- t3.medium의 지속 CPU 성능의 11.55% 수준이므로 CPU 기준으로 1대에 배치해도 문제가 없습니다.<br>
+  [t3.medium 사양](https://aws.amazon.com/ko/ec2/instance-types/t3/)
+
+문제는 t3.medium 메모리 사양입니다. 
+- t3.medium의 메모리 사양은 4GiB 입니다.
+
+
+### 1.3.8 EFS
+현재 인프라 구성에는 EFS가 필요 없습니다. 
+- 사용자와 여행 데이터: RDS
+- 채팅 이미지와 업로드 파일: S3
+- 애플리케이션과 AI 실행 파일: EBS
+
+여러 서버가 하나의 디렉터리를 공유할 필요가 없으므로 사용하지 않습니다.
+
+### 1.3.9 S3
+우리 서비스의 오픈 채팅 기능에서 이미지 업로드 기능이 포함되어 있어 S3를 도입하겠습니다.
+- 사용자당 이미지를 3장 올린다고 가정하면 월 이미지 수는 300장, 크기는 1.5GB 입니다.
+- 이미지 조회와 이동량까지 모두 포함해서 6GB라고 가정하면 첫달 기준 55원 부과되어 부담이 없습니다.
+- 
+
+[S3 요금 정책](https://aws.amazon.com/ko/s3/pricing/)
