@@ -77,7 +77,7 @@
 - 월 평균 RPS = 10 * 42 * 30 / 2,592,000 = 0.0049 RPS
 - 성수기 순간 피크 RPS = 10 * 42 * 30 * 0.05 * 0.12 / 3600 * 2 * 1.1 = 0.0462 RRS
 ```
-DAU 10명과 사용자당 일평균 42회의 API 호출을 기준으로 월 호출량은 약 12,600회입니다. 월 평균 부하는 약 0.0049 PRS이며, 월 호출량의 5%가 피크 날짜에 집중되고 그중 12%가 가장 바쁜 한 시간에 발생한다고 가정했습니다. 여기에 초 단위 버스트 2배와 재시도 및 중복 호출 10%를 적용해서 성수기 순간 피크 부하는 약 0.0462 RPS 입니다. 
+DAU 10명과 사용자당 일평균 42회의 API 호출을 기준으로 월 호출량은 약 **12,600회**이며 월 평균 부하는 약 **0.0049 PRS** 입니다. 월 호출량의 5%가 피크 날짜에 집중되고 그중 12%가 가장 바쁜 한 시간에 발생한다고 가정했습니다. 여기에 초 단위 버스트 2배와 재시도 및 중복 호출 10%를 적용해서 성수기 순간 피크 부하는 약 **0.0462 RPS** 입니다. 
 
 <br />
 
@@ -90,7 +90,7 @@ DAU 10명과 사용자당 일평균 42회의 API 호출을 기준으로 월 호�
 
 ### 1.3.2 클라우드 플랫폼 선택: AWS
 - AWS EC2(t3.medium 1대) 기준 월 $37 부과, 크레딧 미션 수행 시 200 크레딧 지급되며 6개월 간 유효 
-  - 스타트업 MVP 프리셋 (EC2, S3, RDS, Cloudfront) 기준 월 $41
+  - 스타트업 MVP 프리셋 (EC2, S3, RDS, CloudWatch) 기준 월 $41
   - EC2를 2대로 설정하면 $77, EC2를 3대로 설정하면 $114
 
   [AWS 비용 계산기](https://www.mowatool.com/calculators/science/aws-cost)
@@ -98,3 +98,5 @@ DAU 10명과 사용자당 일평균 42회의 API 호출을 기준으로 월 호�
 
   [Azure 크레딧 정책](https://azure.microsoft.com/ko-kr/pricing/purchase-options/azure-account) <br>
   [Azure VM 가격표](https://azure.microsoft.com/ko-kr/pricing/details/postgresql/flexible-server/#pricing)
+
+- 
