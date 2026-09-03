@@ -38,9 +38,9 @@
 
 | 항목 | 정적/동적 | 판단 |
 |---|---|---|
-| 설문 문항 텍스트, 문항이 몇 개인지 | 정적 (최초 설정 후 고정) | AI에 안 보냄 — 프론트가 소유 |
-| 카테고리 이름·순서 | 정적 (고정) | AI에 안 보냄 — 인덱스 순서로 고정, 코드 상수로만 공유 |
-| 리커트 응답 점수 | 동적 (사용자마다 다름) | AI에 보냄 — `survey_result`가 이 값만 담는 이유 |
+| 설문 문항 텍스트, 문항이 몇 개인지 | 정적 (최초 설정 후 고정) | AI에 안 보냄 - 프론트가 소유 |
+| 카테고리 이름·순서 | 정적 (고정) | AI에 안 보냄 - 인덱스 순서로 고정, 코드 상수로만 공유 |
+| 리커트 응답 점수 | 동적 (사용자마다 다름) | AI에 보냄 - `survey_result`가 이 값만 담는 이유 |
 
 이 원칙에 따라 `survey_result`는 문항 텍스트나 카테고리 이름 없이 숫자 값(리커트 점수)만 담은 배열로 확정했다.
 
@@ -73,6 +73,8 @@
 ```
 
 ### 타입 정의 (Pydantic)
+
+아래부터 문서 전체의 Pydantic 모델에 공통으로 적용되는 규칙: 기본값 없는 필드는 **필수**, `X | None`은 **nullable**, 기본값 없는 `list[...]`는 **필드 자체는 필수이지만 값은 빈 배열(`[]`) 허용**
 
 ```python
 from pydantic import BaseModel, Field
@@ -137,6 +139,10 @@ class GenerateRequest(BaseModel):
     "model": "<llm-provider-tbd>",
     "prompt_version": "preference-synthesis-v1",
     "generation_time_ms": 4820,
+    "ttft_ms": null,
+    "decode_ms": null,
+    "output_tokens": null,
+    "cache_hit_count": null,
     "validation": { "schema_passed": true },
     "retry_count": 0
   }
@@ -150,7 +156,7 @@ class Place(BaseModel):
     name: str
     category: str
     distance_to_next_m: int  # 마지막 장소는 다음이 없으므로 0
-    selected_for: list[str]        # 필수 필드, 빈 리스트[] 가능 — 전체 공통 선택이면 빈 배열
+    selected_for: list[str]        # 필수 필드, 빈 리스트[] 가능 - 전체 공통 선택이면 빈 배열
     matched_preferences: list[str] # 필수 필드, 빈 리스트[] 가능
     reason: str | None             # selected_for가 빈 배열이면 None
 
@@ -161,6 +167,10 @@ class Meta(BaseModel):
     model: str
     prompt_version: str
     generation_time_ms: int
+    ttft_ms: int | None          # 2단계 병목 분석용 - 첫 토큰까지 걸린 시간
+    decode_ms: int | None        # generation_time_ms - ttft_ms
+    output_tokens: int | None    # ms/token 산출용
+    cache_hit_count: int | None  # 캐싱 적용 후 히트한 항목 수
     validation: Validation
     retry_count: int
 
@@ -177,7 +187,7 @@ class GenerateResponse(BaseModel):
 - `selected_for` / `matched_preferences` / `reason`: 각 장소가 누구의 어떤 취향으로 선정됐는지를 명시한다. 결과 화면의 추천 근거 카드("지영님의 '전시' 취향이 반영됐어요")가 이 필드를 그대로 렌더링한다.
 - (참고) 장소 영업시간 데이터의 `confidence`는 AI 서버 내부에서 하드/소프트 제약 판단에만 쓰고, 이 응답엔 노출하지 않는다.
 - `preference_scores`: 멤버별 취향 반영률. 그룹 내 편차를 감지하고, 이후 `/regenerate` 호출이나 동선 투표 동률 발생 시 판단 근거로 재사용된다.
-- `meta`: 처리 과정 정보(모델·프롬프트 버전·소요시간·검증 통과 여부·재시도 횟수). 2단계(추론 성능 최적화) 과제에서 프롬프트 버전별 성능을 비교할 때 이 필드를 근거로 쓴다.
+- `meta`: 처리 과정 정보(모델·프롬프트 버전·소요시간·검증 통과 여부·재시도 횟수). 2단계(추론 성능 최적화) 과제에서 프롬프트 버전별 성능을 비교할 때 이 필드를 근거로 쓴다. `ttft_ms`/`decode_ms`/`output_tokens`/`cache_hit_count`는 2단계에서 계획한 TTFT/decode 분해와 ms/token 계산, 캐시 히트율 측정을 실제로 이 응답에서 가져다 쓸 수 있게 하는 필드다  (`generation_time_ms` 하나로는 그 분석이 안 된다.)
 
 ### 그 외 엔드포인트 요약 명세
 
@@ -185,28 +195,28 @@ class GenerateResponse(BaseModel):
 
 **`POST /itineraries/{itinerary_id}/regenerate`**
 ```json
-// 요청 — 멤버 이탈로 재조정하는 경우
+// 요청 - 멤버 이탈로 재조정하는 경우
 {
   "trigger": "member_left",
   "member_id": "u_jiyoung"
 }
 ```
 ```json
-// 요청 — 장소 추가로 재조정하는 경우
+// 요청 - 장소 추가로 재조정하는 경우
 {
   "trigger": "place_added",
   "place_query": "동궁과 월지"
 }
 ```
 ```json
-// 요청 — 장소 삭제로 재조정하는 경우
+// 요청 - 장소 삭제로 재조정하는 경우
 {
   "trigger": "place_removed",
   "place_id": "kko_90142"
 }
 ```
 ```json
-// 응답 — generate와 완전히 동일한 shape
+// 응답 - generate와 완전히 동일한 shape
 {
   "itinerary_id": "it_20260826_001",
   "places": [ "..." ],
@@ -368,6 +378,8 @@ graph LR
 
 ## ✅ API 호출 예시와 예시 응답 (테스트를 통해 확인한 결과)
 
+아래는 실제 호출 결과가 아니라 스키마 검증용 예시다 - AI 서버가 아직 구현 전이라 실행된 적이 없다(`meta.model`이 `<llm-provider-tbd>`인 것도 같은 이유). 구현 후 동일 요청으로 실제 응답을 받아 이 예시를 교체한다.
+
 ### 호출 예시
 
 ```bash
@@ -444,6 +456,10 @@ curl -X POST https://ai.planit.internal/itineraries/generate \
     "model": "<llm-provider-tbd>",
     "prompt_version": "preference-synthesis-v1",
     "generation_time_ms": 4820,
+    "ttft_ms": null,
+    "decode_ms": null,
+    "output_tokens": null,
+    "cache_hit_count": null,
     "validation": { "schema_passed": true },
     "retry_count": 0
   }
@@ -467,6 +483,15 @@ curl -X POST https://ai.planit.internal/itineraries/generate \
 
 ### 오류 처리 / 인증
 
+| 상황 | 코드 | 응답 |
+|---|---|---|
+| 입력 검증 실패 | 422 | Pydantic 스키마 기준 필드별 에러 메시지 |
+| 내부 서비스 토큰 없음·만료 | 401 | - |
+| `itinerary_id`/`mission_id` 없음 | 404 | - |
+| LLM 응답 파싱 실패 (재시도 후) | 500 | `retry_count` 포함 |
+| LLM 타임아웃 | 504 | - |
+| 지도 API 또는 백엔드 Phase 4 조회 실패 | 502 | 어느 하류(dependency)가 실패했는지 명시 |
+| rate limit 초과 | 429 | `Retry-After` 헤더 |
+
 - 인증: 서비스 간 호출이므로 사용자 로그인 토큰이 아닌 별도 내부 서비스 토큰(Bearer)을 사용한다.
-- 입력 검증: Pydantic 스키마로 검증, 실패 시 422 + 필드별 에러 메시지
-- LLM 응답 파싱 실패: 내부적으로 재시도(최대 N회) 후에도 실패하면 500 + 재시도 안내
+- `image_url` 검증(`photomissions/verify`): 서버가 URL을 그대로 받아 fetch하면 임의 URL로 내부망을 스캔당할 수 있는 SSRF 위험이 있다. 우리 CDN 도메인(`cdn.planit.internal` 등 허용 목록)에서 온 URL만 받고, 그 외는 422로 거부한다.
