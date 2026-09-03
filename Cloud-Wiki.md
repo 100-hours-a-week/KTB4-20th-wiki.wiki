@@ -94,7 +94,7 @@ DAU 10명과 사용자당 일평균 42회의 API 호출을 기준으로 월 호�
   - EC2를 2대로 설정하면 $77, EC2를 3대로 설정하면 $114
 
   [AWS 비용 계산기](https://www.mowatool.com/calculators/science/aws-cost)
-- Azure VM B2s 기준 월 $50
+- Azure VM B2s 기준 월 $50 부과, 200 크레딧 지금되며 30일간 유효
 
-  [Azure 크레딧 정책](https://azure.microsoft.com/ko-kr/pricing/purchase-options/azure-account)
+  [Azure 크레딧 정책](https://azure.microsoft.com/ko-kr/pricing/purchase-options/azure-account) <br>
   [Azure VM 가격표](https://azure.microsoft.com/ko-kr/pricing/details/postgresql/flexible-server/#pricing)
