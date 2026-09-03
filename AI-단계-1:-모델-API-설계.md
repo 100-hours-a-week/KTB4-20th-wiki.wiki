@@ -353,13 +353,13 @@ class RevalidateResponse(BaseModel):
 
 ### 서비스 구조에서의 역할
 
-```
-[프론트엔드] → [백엔드 서버]  --(내부 API, 위 엔드포인트)-->  [AI 서버]
-                    ▲                                    │
-                    │ (2) 영업시간 배치 조회                 │
-                    │  Phase 4: /internal/places/     ▼
-                    │  opening-hours:batchGet         [LLM Provider]
-                    └──────────────────────────────   [지도/장소 API] (1) 후보 검색
+```mermaid
+graph LR
+    FE[프론트엔드] -->|API 요청| BE[백엔드 서버]
+    BE -->|"내부 API 호출<br/>(POST /itineraries/generate 등)"| AI[AI 서버]
+    AI -.->|"② Phase 4 조회 — 방향 역전<br/>/internal/places/opening-hours:batchGet"| BE
+    AI -->|① 후보 검색| MAP[지도·장소 API]
+    AI -->|LLM 호출| LLM[LLM Provider]
 ```
 
 백엔드는 여행방·설문 데이터를 모아 위 입력 스키마로 변환해 AI 서버를 호출하고, 응답을 그대로 저장했다가 프론트엔드에 전달한다. AI 서버는 사용자에게 직접 노출되지 않는 내부 서비스이며, 백엔드-AI 서버 간 통신은 Bearer 토큰으로 인증한다.
