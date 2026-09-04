@@ -1,11 +1,18 @@
 ## 위키 메뉴
 
 - [[홈|Home]]
-- [[클라우드 위키|Cloud-Wiki]]
-  - [[EC2 사이징|EC2-사이징]]
 - [[프론트엔드 위키|Frontend-Wiki]]
 - [[백엔드 위키|Backend-Wiki]]
 - [[AI 위키|AI-Wiki]]
+
+<details>
+<summary>클라우드</summary>
+
+- [[클라우드 위키|Cloud-Wiki]]
+- [[EC2 사이징|EC2-사이징]]
+
+</details>
+
 
 <details>
 <summary>애자일</summary>
