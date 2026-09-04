@@ -25,7 +25,8 @@
 
 ---
 
-<code class="language-mermaid">flowchart TB
+```mermaid
+flowchart TB
     subgraph Client["클라이언트"]
         FE["프론트엔드"]
     end
@@ -33,36 +34,42 @@
     subgraph Backend["Spring 백엔드"]
         Auth["인증/그룹/오픈채팅/정책"]
         Route["최단 경로 계산"]
-        OpeningHours["영업시간 배치 조회 API&lt;br/&gt;(/internal/places/opening-hours:batchGet)"]
+        OpeningHours["영업시간 배치 조회 API<br/>(/internal/places/opening-hours:batchGet)"]
     end
 
     subgraph AIServer["AI 서버 (FastAPI)"]
-        PlaceSelect["place-selection&lt;br/&gt;(취향계산 + 장소조회 + LLM선정)"]
+        PlaceSelect["place-selection<br/>(취향계산 + 장소조회 + LLM선정)"]
         PhotoGen["photomissions/generate"]
         PhotoVerify["photomissions/verify"]
     end
 
     subgraph External["외부 API"]
         Places["Google Places API"]
-        Maps["Google Maps API&lt;br/&gt;(Directions/Distance Matrix)"]
-        LLM["로컬 LLM/VLM&lt;br/&gt;(Qwen2.5 계열)"]
+        Maps["Google Maps API<br/>(Directions/Distance Matrix)"]
+        LLM["로컬 LLM/VLM<br/>(Qwen2.5 계열)"]
     end
 
-    FE --&gt;|"일정 생성 요청"| Auth
-    Auth --&gt;|"place-selection 호출"| PlaceSelect
-    PlaceSelect --&gt;|"장소 후보 조회"| Places
-    PlaceSelect --&gt;|"영업시간 확인"| OpeningHours
-    PlaceSelect --&gt;|"장소 선정"| LLM
-    PlaceSelect --&gt;|"선정 결과 반환"| Auth
-    Auth --&gt;|"인접 거리/순서 계산"| Route
-    Route --&gt;|"실제 도로 거리 조회"| Maps
-    Auth --&gt;|"최종 동선"| FE
+    FE -->|"일정 생성 요청"| Auth
+    Auth -->|"place-selection 호출"| PlaceSelect
+    PlaceSelect -->|"장소 후보 조회"| Places
+    PlaceSelect -->|"영업시간 확인"| OpeningHours
+    PlaceSelect -->|"장소 선정"| LLM
+    PlaceSelect -->|"선정 결과 반환"| Auth
+    Auth -->|"인접 거리/순서 계산"| Route
+    Route -->|"실제 도로 거리 조회"| Maps
+    Auth -->|"최종 동선"| FE
 
-    FE --&gt;|"미션 생성 요청"| Auth
-    Auth --&gt;|"photomissions/generate 호출"| PhotoGen
-    PhotoGen --&gt;|"미션 목록"| Auth
+    FE -->|"미션 생성 요청"| Auth
+    Auth -->|"photomissions/generate 호출"| PhotoGen
+    PhotoGen -->|"미션 목록"| Auth
 
-    FE --&gt;|"사진 업로드"| Auth
-    Auth --&gt;|"photomissions/verify 호출"| PhotoVerify
-    PhotoVerify --&gt;|"판정 결과"| Auth
-</code>
+    FE -->|"사진 업로드"| Auth
+    Auth -->|"photomissions/verify 호출"| PhotoVerify
+    PhotoVerify -->|"판정 결과"| Auth
+```
+
+**다이어그램 구성 설명**
+
+- AI 서버가 영업시간을 확인하려고 Spring의 내부 API(`opening-hours:batchGet`)를 역으로 호출하는 지점이 있음 — AI→Spring 방향의 유일한 예외
+- 최단 경로 계산은 Spring이 담당하며, 이때만 Google Maps API를 직접 호출함(AI 서버는 Google Maps를 호출하지 않음)
+- AI 서버 엔드포인트는 총 3개: `place-selection`(취향 계산부터 장소 선정까지 통합), `photomissions/generate`, `photomissions/verify`
