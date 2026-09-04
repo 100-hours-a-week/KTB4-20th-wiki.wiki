@@ -67,9 +67,3 @@ flowchart TB
     Auth -->|"photomissions/verify 호출"| PhotoVerify
     PhotoVerify -->|"판정 결과"| Auth
 ```
-
-**다이어그램 구성 설명**
-
-- AI 서버가 영업시간을 확인하려고 Spring의 내부 API(`opening-hours:batchGet`)를 역으로 호출하는 지점이 있음 — AI→Spring 방향의 유일한 예외
-- 최단 경로 계산은 Spring이 담당하며, 이때만 Google Maps API를 직접 호출함(AI 서버는 Google Maps를 호출하지 않음)
-- AI 서버 엔드포인트는 총 3개: `place-selection`(취향 계산부터 장소 선정까지 통합), `photomissions/generate`, `photomissions/verify`
