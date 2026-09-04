@@ -67,3 +67,11 @@ flowchart TB
     Auth -->|"photomissions/verify 호출"| PhotoVerify
     PhotoVerify -->|"판정 결과"| Auth
 ```
+
+**모듈 책임(domain)과 기능 설명**
+
+모듈 | 담당 기능 | 이 모듈로 분리한 이유
+-- | -- | --
+place-selection | 그룹 취향 계산(결정론적 수식) + 장소 후보 조회(Google Places API) + LLM 기반 장소 선정 | 세 단계 모두 "그룹 취향에 맞는 장소를 고른다"는 하나의 목적을 위한 파이프라인이라 하나의 모듈로 응집시킴. 취향 계산·장소 조회·선정 로직이 서로 강하게 의존해 함께 변경되는 경우가 많아, 나눠두면 오히려 유지보수 시 여러 파일을 오가야 함
+photomissions/generate | 확정된 동선을 바탕으로 포토미션 문구 생성 | LLM을 사용하는 생성 작업이라는 공통점이 있으나, 실시간 제약이 낮고 호출 시점이 달라 place-selection과는 별도 엔드포인트로 분리
+photomissions/verify | 사진 판정(Vision 모델) | 이미지라는 별도 모달리티를 다루고, VLM이라는 다른 종류의 모델이 필요해 텍스트 전용 모듈과 분리
