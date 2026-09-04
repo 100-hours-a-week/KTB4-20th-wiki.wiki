@@ -28,7 +28,6 @@
 | `POST /photomissions/{mission_id}/verify` | 제출된 사진을 Vision 기반으로 판정(성공/재시도유도/실패) |
 | `POST /itineraries/{itinerary_id}/revalidate` | 출발 전날(D-1) 배치로 날씨를 반영해 문제되는 장소를 대체 제안 |
 
-가장 자주 호출되는 `/itineraries/generate`를 기준으로 상세 스펙을 정리한다.
 
 ## ✅ API의 입력(JSON 혹은 Proto 메시지 등)과 출력 형식에 대한 명세서 (스키마, 예시 포함)
 
@@ -74,7 +73,14 @@
 
 ### 타입 정의 (Pydantic)
 
-아래부터 문서 전체의 Pydantic 모델에 공통으로 적용되는 규칙: 기본값 없는 필드는 **필수**, `X | None`은 **nullable**, 기본값 없는 `list[...]`는 **필드 자체는 필수이지만 값은 빈 배열(`[]`) 허용**
+아래부터 문서 전체의 Pydantic 모델에 공통으로 적용되는 규칙이다
+
+| 코드 | 뜻 |
+|---|---|
+| `field: str` | 키 필수, 값도 반드시 있어야 함 (예: `nickname: str`) |
+| `field: str \| None` | 키 필수, 값은 `null`이어도 됨 (예: `reason: str \| None`) |
+| `field: list[str]` | 키 필수, 값은 빈 배열 `[]`이어도 됨 (예: `deal_breakers: list[str]`) |
+
 
 ```python
 from pydantic import BaseModel, Field
@@ -100,7 +106,7 @@ class GenerateRequest(BaseModel):
     members: list[Member] = Field(min_length=1)
 ```
 
-- `survey_result`: 카테고리 5개×문항 3개 리커트 척도 원본 응답을 고정된 순서의 정수 배열(15개, 항상 이 길이)로 담는다. 문항 텍스트나 카테고리 이름 같은 정적 메타데이터는 프론트엔드가 이미 갖고 있으므로 백엔드·AI 서버는 계산에 필요한 숫자 값만 주고받는다(백엔드 ERD 복잡도를 늘리지 않기 위한 결정). 인덱스 0~2=문화·역사, 3~5=자연·힐링, 6~8=미식, 9~11=액티비티, 12~14=편의·쇼핑 순서로 고정하며, 이 순서 자체가 프론트·백엔드·AI 세 팀이 공유하는 계약이므로 코드에 상수로 박아두고 어느 한쪽에서 임의로 바꾸지 않는다. (2026-09-02 팀 논의로 확정, 백엔드와 세부 필드명은 추후 재확인 예정)
+- `survey_result`: 카테고리 5개×문항 3개 리커트 척도 원본 응답을 고정된 순서의 정수 배열(15개, 항상 이 길이)로 담는다. 문항 텍스트나 카테고리 이름 같은 정적 메타데이터는 프론트엔드가 이미 갖고 있으므로 백엔드·AI 서버는 계산에 필요한 숫자 값만 주고받는다(백엔드 ERD 복잡도를 늘리지 않기 위한 결정). 인덱스 0~2=문화·역사, 3~5=자연·힐링, 6~8=미식, 9~11=액티비티, 12~14=편의·쇼핑 순서로 고정하며, 이 순서 자체가 프론트·백엔드·AI 세 팀이 공유하는 계약이므로 코드에 상수로 박아두고 어느 한쪽에서 임의로 바꾸지 않는다. (백엔드와 세부 필드명은 추후 재확인 예정)
 
 ### 출력
 
@@ -189,9 +195,145 @@ class GenerateResponse(BaseModel):
 - `preference_scores`: 멤버별 취향 반영률. 그룹 내 편차를 감지하고, 이후 `/regenerate` 호출이나 동선 투표 동률 발생 시 판단 근거로 재사용된다.
 - `meta`: 처리 과정 정보(모델·프롬프트 버전·소요시간·검증 통과 여부·재시도 횟수). 2단계(추론 성능 최적화) 과제에서 프롬프트 버전별 성능을 비교할 때 이 필드를 근거로 쓴다. `ttft_ms`/`decode_ms`/`output_tokens`/`cache_hit_count`는 2단계에서 계획한 TTFT/decode 분해와 ms/token 계산, 캐시 히트율 측정을 실제로 이 응답에서 가져다 쓸 수 있게 하는 필드다  (`generation_time_ms` 하나로는 그 분석이 안 된다.)
 
-### 그 외 엔드포인트 요약 명세
+### 입력 (`POST /photomissions/generate`)
 
-핵심 엔드포인트만큼 상세하진 않지만, 나머지 4개도 요청/응답 필드는 아래처럼 정의한다.
+```json
+{
+  "itinerary_id": "it_20260826_001",
+  "members": [
+    { "user_id": "u_daniel", "nickname": "Daniel" },
+    { "user_id": "u_jiyoung", "nickname": "지영" }
+  ],
+  "places": [
+    {
+      "place_id": "kko_90142",
+      "name": "황리단길",
+      "selected_for": ["u_jiyoung"],
+      "matched_preferences": ["문화_역사"]
+    },
+    {
+      "place_id": "kko_71029",
+      "name": "황남 옥수수빵",
+      "selected_for": ["u_daniel"],
+      "matched_preferences": ["미식"]
+    }
+  ]
+}
+```
+
+```python
+class MissionPlace(BaseModel):
+    place_id: str
+    name: str
+    selected_for: list[str]        # 필수 필드, 빈 리스트[] 가능
+    matched_preferences: list[str] # 필수 필드, 빈 리스트[] 가능
+
+class MissionMember(BaseModel):
+    user_id: str
+    nickname: str
+
+class PhotoMissionGenerateRequest(BaseModel):
+    itinerary_id: str
+    members: list[MissionMember] = Field(min_length=1)
+    places: list[MissionPlace] = Field(min_length=1)
+```
+
+- `members`/`places`가 필요한 이유: 엔드포인트 설명("확정된 동선과 **그룹 취향**을 바탕으로 미션 생성")대로면 그룹 취향 정보가 있어야 하는데, `itinerary_id` 하나만으로는 AI 서버가 그걸 알 방법이 없다. 대신 `/itineraries/generate` 응답에 이미 나왔던 `selected_for`/`matched_preferences`를 백엔드가 그대로 다시 넣어준다
+  - 설문 원본(`survey_result`)을 다시 보낼 필요 없이, 이미 계산해둔 결과를 재사용하는 것이다.
+- `nickname`은 `/itineraries/generate`와 같은 이유(개인화 문구 생성)로 예외적으로 포함한다.
+- `place_id`/`name`만 받고 카테고리·거리 같은 나머지 필드는 안 받는다.
+  - 미션 생성엔 "이 장소에서 누구 취향이 반영됐는지"만 필요하고, 그 외 필드는 이 계산에 안 쓰이는 정적 정보이기 때문이다.
+
+### 출력 (`POST /photomissions/generate`)
+
+```json
+{
+  "missions": [
+    {
+      "mission_id": "ms_001",
+      "place_id": "kko_90142",
+      "description": "지영님이 좋아하는 문화·역사 감성 살려 인증샷 찍기",
+      "scope": "individual"
+    },
+    {
+      "mission_id": "ms_002",
+      "place_id": "kko_71029",
+      "description": "다 같이 옥수수빵 들고 그룹 사진 찍기",
+      "scope": "group"
+    }
+  ]
+}
+```
+
+```python
+class Mission(BaseModel):
+    mission_id: str
+    place_id: str
+    description: str
+    scope: Literal["group", "individual"]
+
+class PhotoMissionGenerateResponse(BaseModel):
+    missions: list[Mission]
+```
+
+- `scope`가 `group`이면 멤버 1명만 완료해도 전체 완료 처리, `individual`이면 각자 완료해야 한다.
+- `description`엔 의도적으로 인원수를 넣지 않는다. 등록 인원과 실제 참여 인원이 다를 수 있기 때문이다. (예: 일정 겹침으로 일부만 참여)
+- `description`은 입력의 `selected_for`/`matched_preferences`를 반영해 개인화된 문구로 생성된다.
+
+### 입력 (`POST /photomissions/{mission_id}/verify`)
+
+```json
+{
+  "image_url": "https://cdn.planit.internal/uploads/xyz.jpg",
+  "place_id": "kko_60193",
+  "place_name": "첨성대",
+  "place_coordinates": { "lat": 35.8347, "lng": 129.2192 }
+}
+```
+
+```python
+class Coordinates(BaseModel):
+    lat: float
+    lng: float
+
+class VerifyRequest(BaseModel):
+    image_url: str
+    place_id: str
+    place_name: str
+    place_coordinates: Coordinates
+```
+
+- `place_id`/`place_name`/`place_coordinates`가 필요한 이유: 응답에 `landmark: {name, fact}`가 나가려면 "이 미션이 어느 장소를 겨냥한 것인지"를 AI가 알아야 하기 때문이다.
+- `image_url` 검증(SSRF 방지)은 아래 "오류 처리 / 인증" 절 참고.
+
+### 출력 (`POST /photomissions/{mission_id}/verify`)
+
+```json
+{
+  "result": "success",
+  "match_score": 0.92,
+  "landmark": { "name": "첨성대", "fact": "신라시대 천문관측대로 알려진..." },
+  "message": "사진에서 유적지가 확인됐어요"
+}
+```
+
+```python
+class Landmark(BaseModel):
+    name: str
+    fact: str
+
+class VerifyResponse(BaseModel):
+    result: Literal["success", "retry", "fail"]
+    match_score: float  # 0~1
+    landmark: Landmark | None  # 랜드마크 인식 성공 시에만 채워짐
+    message: str
+```
+
+- `result`: `success` | `retry` | `fail` 3단계. 이분법(성공/실패)이 아니라 애매한 신뢰도 구간을 `retry`로 따로 둔다.
+- `landmark`: 랜드마크 인식에 성공했을 때만 채워지는 nullable 필드. `name`은 요청으로 받은 `place_name`을 그대로 반영하고, `fact`만 LLM이 새로 생성한다.
+- `match_score`가 애매한 구간(예: 0.5~0.8)일 때 `retry`로 분류하는 임계값은 2단계에서 평가셋으로 확정한다.
+
+### 그 외 엔드포인트 요약 명세
 
 **`POST /itineraries/{itinerary_id}/regenerate`**
 ```json
@@ -250,80 +392,7 @@ RegenerateResponse = GenerateResponse  # generate와 완전히 동일한 shape
 ```
 
 - `place_id` / `place_query`가 없으면 어떤 장소가 추가·삭제됐는지 AI가 알 방법이 없어서, 트리거별로 필수 필드를 다르게 뒀다.
-- 응답이 `generate`와 완전히 같은 이유: 재조정도 결국 바뀐 조건으로 동선을 다시 만드는 것이라 새 스키마를 따로 만들 이유가 없다.
-
-**`POST /photomissions/generate`**
-```json
-// 요청
-{ "itinerary_id": "it_20260826_001" }
-```
-```json
-// 응답
-{
-  "missions": [
-    {
-      "mission_id": "ms_001",
-      "place_id": "kko_90142",
-      "description": "함께 그룹 사진 찍기",
-      "scope": "group"
-    },
-    {
-      "mission_id": "ms_002",
-      "place_id": "kko_38211",
-      "description": "지역 대표 음식 촬영하기",
-      "scope": "individual"
-    }
-  ]
-}
-```
-```python
-class Mission(BaseModel):
-    mission_id: str
-    place_id: str
-    description: str
-    scope: Literal["group", "individual"]
-
-class PhotoMissionGenerateRequest(BaseModel):
-    itinerary_id: str
-
-class PhotoMissionGenerateResponse(BaseModel):
-    missions: list[Mission]
-```
-
-- `scope`가 `group`이면 멤버 1명만 완료해도 전체 완료 처리, `individual`이면 각자 완료해야 한다.
-- `description`엔 의도적으로 인원수를 넣지 않는다. 등록 인원과 실제 참여 인원이 다를 수 있어서(예: 일정 겹침으로 일부만 참여), 인원수를 박아넣으면 문구 자체가 틀린 말이 될 수 있다.
-
-**`POST /photomissions/{mission_id}/verify`**
-```json
-// 요청
-{ "image_url": "https://cdn.planit.internal/uploads/xyz.jpg" }
-```
-```json
-// 응답
-{
-  "result": "success",
-  "match_score": 0.92,
-  "landmark": { "name": "첨성대", "fact": "신라시대 천문관측대로 알려진..." },
-  "message": "사진에서 유적지가 확인됐어요"
-}
-```
-```python
-class Landmark(BaseModel):
-    name: str
-    fact: str
-
-class VerifyRequest(BaseModel):
-    image_url: str
-
-class VerifyResponse(BaseModel):
-    result: Literal["success", "retry", "fail"]
-    match_score: float  # 0~1
-    landmark: Landmark | None  # 랜드마크 인식 성공 시에만 채워짐
-    message: str
-```
-
-- `result`: `success` | `retry` | `fail` 3단계. 이분법(성공/실패)이 아니라 애매한 신뢰도 구간을 `retry`로 따로 둔다.
-- `landmark`: 랜드마크 인식에 성공했을 때만 채워지는 nullable 필드.
+- 응답이 `generate`와 같은 이유: 재조정도 결국 바뀐 조건으로 동선을 다시 만드는 것이라 새 스키마를 따로 만들 이유가 없다.
 
 **`POST /itineraries/{itinerary_id}/revalidate`**
 ```json
@@ -367,7 +436,7 @@ class RevalidateResponse(BaseModel):
 graph LR
     FE[프론트엔드] -->|API 요청| BE[백엔드 서버]
     BE -->|"내부 API 호출<br/>(POST /itineraries/generate 등)"| AI[AI 서버]
-    AI -.->|"② Phase 4 조회 — 방향 역전<br/>/internal/places/opening-hours:batchGet"| BE
+    AI -.->|"② Phase 4 조회 - 방향 역전<br/>/internal/places/opening-hours:batchGet"| BE
     AI -->|① 후보 검색| MAP[지도·장소 API]
     AI -->|LLM 호출| LLM[LLM Provider]
 ```
@@ -477,6 +546,80 @@ curl -X POST https://ai.planit.internal/itineraries/generate \
   "error": {
     "code": "INVALID_INPUT",
     "message": "members must not be empty"
+  }
+}
+```
+
+### 호출 예시 (`POST /photomissions/generate`)
+
+```bash
+curl -X POST https://ai.planit.internal/photomissions/generate \
+  -H "Authorization: Bearer <internal-service-token>" \
+  -H "Content-Type: application/json" \
+  -d '{ "itinerary_id": "it_20260826_001", "members": [...], "places": [...] }'
+```
+
+**예시 응답 (HTTP 200)**
+
+```json
+{
+  "missions": [
+    {
+      "mission_id": "ms_001",
+      "place_id": "kko_90142",
+      "description": "지영님이 좋아하는 문화·역사 감성 살려 인증샷 찍기",
+      "scope": "individual"
+    },
+    {
+      "mission_id": "ms_002",
+      "place_id": "kko_71029",
+      "description": "다 같이 옥수수빵 들고 그룹 사진 찍기",
+      "scope": "group"
+    }
+  ]
+}
+```
+
+### 호출 예시 (`POST /photomissions/{mission_id}/verify`)
+
+```bash
+curl -X POST https://ai.planit.internal/photomissions/ms_001/verify \
+  -H "Authorization: Bearer <internal-service-token>" \
+  -H "Content-Type: application/json" \
+  -d '{ "image_url": "https://cdn.planit.internal/uploads/xyz.jpg", "place_id": "kko_60193", "place_name": "첨성대", "place_coordinates": { "lat": 35.8347, "lng": 129.2192 } }'
+```
+
+**예시 응답 (HTTP 200)**
+
+```json
+{
+  "result": "success",
+  "match_score": 0.92,
+  "landmark": { "name": "첨성대", "fact": "신라시대 천문관측대로 알려진..." },
+  "message": "사진에서 유적지가 확인됐어요"
+}
+```
+
+**예시 응답 - 판정 애매(HTTP 200, `retry`)**
+
+```json
+{
+  "result": "retry",
+  "match_score": 0.61,
+  "landmark": null,
+  "message": "사진에서 장소를 정확히 확인하지 못했어요. 다시 시도해주세요"
+}
+```
+
+**에러 응답 (HTTP 422 - `image_url`이 허용 도메인 밖)**
+
+```json
+{
+  "success": false,
+  "request_id": "c82d5f13-0a4e-5g22-9f6d-8b3e0g1c4d55",
+  "error": {
+    "code": "INVALID_INPUT",
+    "message": "image_url must be from an allowed CDN domain"
   }
 }
 ```
