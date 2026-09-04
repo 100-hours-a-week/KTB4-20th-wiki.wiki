@@ -22,3 +22,47 @@
 - 🚧 모듈 간 인터페이스 설계 내용 (API 명세, 데이터 포맷, 통신 방식 등)
 - 🚧 모듈화로 기대되는 효과와 장점에 대한 정리 (팀 서비스의 개발 및 운영 측면에서의 이점)
 - 🚧 모듈화된 설계의 서비스 시나리오에 부합하다는 점을 설명하는 근거 제시
+
+---
+
+<code class="language-mermaid">flowchart TB
+    subgraph Client["클라이언트"]
+        FE["프론트엔드"]
+    end
+
+    subgraph Backend["Spring 백엔드"]
+        Auth["인증/그룹/오픈채팅/정책"]
+        Route["최단 경로 계산"]
+        OpeningHours["영업시간 배치 조회 API&lt;br/&gt;(/internal/places/opening-hours:batchGet)"]
+    end
+
+    subgraph AIServer["AI 서버 (FastAPI)"]
+        PlaceSelect["place-selection&lt;br/&gt;(취향계산 + 장소조회 + LLM선정)"]
+        PhotoGen["photomissions/generate"]
+        PhotoVerify["photomissions/verify"]
+    end
+
+    subgraph External["외부 API"]
+        Places["Google Places API"]
+        Maps["Google Maps API&lt;br/&gt;(Directions/Distance Matrix)"]
+        LLM["로컬 LLM/VLM&lt;br/&gt;(Qwen2.5 계열)"]
+    end
+
+    FE --&gt;|"일정 생성 요청"| Auth
+    Auth --&gt;|"place-selection 호출"| PlaceSelect
+    PlaceSelect --&gt;|"장소 후보 조회"| Places
+    PlaceSelect --&gt;|"영업시간 확인"| OpeningHours
+    PlaceSelect --&gt;|"장소 선정"| LLM
+    PlaceSelect --&gt;|"선정 결과 반환"| Auth
+    Auth --&gt;|"인접 거리/순서 계산"| Route
+    Route --&gt;|"실제 도로 거리 조회"| Maps
+    Auth --&gt;|"최종 동선"| FE
+
+    FE --&gt;|"미션 생성 요청"| Auth
+    Auth --&gt;|"photomissions/generate 호출"| PhotoGen
+    PhotoGen --&gt;|"미션 목록"| Auth
+
+    FE --&gt;|"사진 업로드"| Auth
+    Auth --&gt;|"photomissions/verify 호출"| PhotoVerify
+    PhotoVerify --&gt;|"판정 결과"| Auth
+</code>
