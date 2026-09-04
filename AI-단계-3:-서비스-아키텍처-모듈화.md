@@ -76,3 +76,73 @@ flowchart TB
 place-selection | 그룹 취향 계산(결정론적 수식) + 장소 후보 조회(Google Places API) + LLM 기반 장소 선정 | 세 단계 모두 "그룹 취향에 맞는 장소를 고른다"는 하나의 목적을 위한 파이프라인이라 하나의 모듈로 응집시킴. 취향 계산·장소 조회·선정 로직이 서로 강하게 의존해 함께 변경되는 경우가 많아, 나눠두면 오히려 유지보수 시 여러 파일을 오가야 함
 photomissions/generate | 확정된 동선을 바탕으로 포토미션 문구 생성 | LLM을 사용하는 생성 작업이라는 공통점이 있으나, 실시간 제약이 낮고 호출 시점이 달라 place-selection과는 별도 엔드포인트로 분리
 photomissions/verify | 사진 판정(Vision 모델) | 이미지라는 별도 모달리티를 다루고, VLM이라는 다른 종류의 모델이 필요해 텍스트 전용 모듈과 분리
+
+**모듈 간 인터페이스 설계**
+
+**통신 방식**
+
+Spring과 AI 서버는 HTTP REST API로 통신하며, 내부 서비스 간 호출이므로 사용자 로그인 토큰이 아닌 별도의 내부 서비스 토큰(Bearer)으로 인증한다.
+
+**엔드포인트별 인터페이스**
+
+**1. `POST /place-selection`**
+
+요청
+
+```json
+{
+  "region": "경주",
+  "date_range": { "start": "2026-08-26", "end": "2026-08-26" },
+  "members": [
+    {
+      "user_id": "u_daniel",
+      "survey_result": [4, 3, 5, 2, 2, 3, 5, 4, 5, 1, 1, 2, 3, 3, 4],
+      "deal_breakers": ["시끄러운_곳", "실내_활동"],
+      "must_visit": [{ "place_query": "황리단길" }]
+    }
+  ]
+}
+```
+
+응답
+
+```json
+{
+  "status_code": "...",
+  "message": "...",
+  "data": {
+    "places": [
+      {
+        "id": "ChIJ...",
+        "displayName": { "text": "경주역", "languageCode": "ko" },
+        "location": { "latitude": 35.8382, "longitude": 129.2039 },
+        "types": ["tourist_attraction", "point_of_interest"],
+        "selected_for": [],
+        "matched_preferences": []
+      }
+    ]
+  }
+}
+```
+
+**2. `POST /photomissions/generate`**
+
+요청: `{ "trip_id": "..." }`
+응답: `{ "missions": [{ "mission_id": "...", "place_id": "...", "description": "...", "scope": "group" | "individual" }] }`
+
+**3. `POST /photomissions/{mission_id}/verify`**
+
+요청: `{ "image_url": "..." }`
+응답: `{ "result": "success" | "retry" | "fail", "match_score": 0.92, "landmark": { "name": "...", "fact": "..." }, "message": "..." }`
+
+**역방향 인터페이스: AI 서버 → Spring**
+
+`GET /internal/places/opening-hours:batchGet` — AI 서버가 place-selection 처리 중 후보 장소들의 영업시간을 일괄 조회하기 위해 Spring에 역으로 요청하는 지점.
+
+**설계 원칙**
+
+- 모든 요청/응답 필드는 가공 없이 원본 데이터를 그대로 전달한다(그룹 취향 벡터 대신 설문 원본 점수, Google Places 원본 필드명 유지 등).
+- 각 계층은 자신이 실제로 소비하는 값만 주고받는다(불필요한 개인정보·인증정보는 인터페이스에 포함하지 않음).
+- 트리거 종류(최초 생성/재조정)는 Spring 내부에서만 구분하고, AI 서버에는 항상 동일한 형태의 요청만 전달한다.
+
+다음은 4번 항목(모듈화 기대 효과)으로 넘어가면 됨.
