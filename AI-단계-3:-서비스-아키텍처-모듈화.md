@@ -117,12 +117,41 @@ Spring과 AI 서버는 HTTP REST API로 통신하며, 내부 서비스 간 호�
 
 **2. `POST /photomissions/generate`**
 
-요청: `{ "trip_id": "..." }`
+요청
+
+```json
+{
+  "itinerary_id": "it_20260826_001",
+  "members": [
+    { "user_id": "u_daniel", "nickname": "Daniel" },
+    { "user_id": "u_jiyoung", "nickname": "지영" }
+  ],
+  "places": [
+    {
+      "place_id": "kko_90142",
+      "name": "황리단길",
+      "selected_for": ["u_jiyoung"],
+      "matched_preferences": ["문화_역사"]
+    }
+  ]
+}
+```
+
 응답: `{ "missions": [{ "mission_id": "...", "place_id": "...", "description": "...", "scope": "group" | "individual" }] }`
 
 **3. `POST /photomissions/{mission_id}/verify`**
 
-요청: `{ "image_url": "..." }`
+요청
+
+```json
+{
+  "image_url": "...",
+  "place_id": "kko_60193",
+  "place_name": "첨성대",
+  "place_coordinates": { "lat": 35.8347, "lng": 129.2192 }
+}
+```
+
 응답: `{ "result": "success" | "retry" | "fail", "match_score": 0.92, "landmark": { "name": "...", "fact": "..." }, "message": "..." }`
 
 **역방향 인터페이스: AI 서버 → Spring**
