@@ -66,8 +66,6 @@ flowchart TB
 
 **모듈 개요**: 그룹원들의 설문 응답을 바탕으로 여행 일정에 포함할 장소를 선정한다. `POST /place-selection`
 
----
-
 **처리 단계 ① 그룹 취향 판정**
 
 담당 기능: 그룹원 개인별 설문 응답을 카테고리별 그룹 대표 점수로 통합한다. 평균이 동점일 경우 분산이 작은 쪽을, 그마저 동점이면 경로 거리가 짧은 쪽을 우선한다.
@@ -114,8 +112,6 @@ class GroupPreference(BaseModel):
 
 다음 단계와의 연결: `scores`가 ②의 조회 우선순위 기준으로 사용됨
 
----
-
 **처리 단계 ② 장소 후보 조회 및 필터링**
 
 담당 기능: 그룹 취향 점수가 높은 카테고리 기준으로 Google Places API를 호출해 후보를 조회하고, 회피 카테고리·영업시간으로 하드 필터링한다.
@@ -159,8 +155,6 @@ class CandidateFetchOutput(BaseModel):
 ```
 
 다음 단계와의 연결: `candidates`가 ③의 후보 목록으로 전달됨
-
----
 
 **처리 단계 ③ 장소 선정 (LLM)**
 
@@ -214,8 +208,6 @@ class SelectionOutput(BaseModel):
 
 **모듈 개요**: v3 신규. 확정된 장소 후보를 바탕으로 취향우선 코스와 외부요인우선 코스, 두 가지 경로안을 생성한다. 최단거리 코스(1안)는 Spring이 별도로 계산하며 이 모듈의 범위가 아니다. `POST /route-recommendation`
 
----
-
 **처리 단계 ① 취향우선 코스 계산 (LLM)**
 
 담당 기능: 그룹 취향 점수와 후보 장소 목록을 바탕으로, 취향 적합도가 가장 높은 장소 조합과 방문 순서를 선정한다.
@@ -266,8 +258,6 @@ class PreferenceRouteOutput(BaseModel):
 ```
 
 다음 단계와의 연결: 별도 없음(독립 실행, ②와 동시 계산)
-
----
 
 **처리 단계 ② 외부요인 코스 계산 (LLM)**
 
@@ -326,8 +316,6 @@ class ExternalRouteOutput(BaseModel):
 
 **모듈 개요**: 확정된 동선을 바탕으로, 각 장소에서 수행할 포토미션을 생성한다. `POST /photomissions/generate`
 
----
-
 **처리 단계 ① 미션 유형 판정**
 
 담당 기능: 장소별 `selected_for` 배열 길이를 기준으로, 그룹 전체가 함께 수행할 미션인지(group) 개인별로 수행할 미션인지(individual) 결정론적으로 판정한다.
@@ -359,8 +347,6 @@ class TypeJudgeOutput(BaseModel):
 판정 규칙: `selected_for`가 비어있거나 2인 이상이면 `group`, 정확히 1명이면 `individual`
 
 다음 단계와의 연결: `scope`가 ②의 문구 생성 조건으로 전달됨
-
----
 
 **처리 단계 ② 미션 문구 생성 (LLM)**
 
@@ -401,8 +387,6 @@ class Mission(BaseModel):
 
 **모듈 개요**: 사용자가 제출한 미션 인증 사진을 판정한다. `POST /photomissions/{mission_id}/verify`
 
----
-
 **처리 단계 ① 장소/EXIF 사전 확인**
 
 담당 기능: 업로드된 사진의 EXIF GPS 메타데이터를 확인해, 좌표가 있으면 목표 장소와의 거리 비교만으로 장소 인식을 완료한다. VLM 호출 여부를 이 단계에서 결정한다.
@@ -434,8 +418,6 @@ class ExifCheckOutput(BaseModel):
 ```
 
 다음 단계와의 연결: `needs_vlm`이 true인 경우에만 ②(VLM)가 호출됨. false면 `location_matched` 값이 바로 등급 변환 규칙으로 전달됨
-
----
 
 **처리 단계 ② 사진 판정 (VLM) + 등급 변환**
 
@@ -472,7 +454,6 @@ class VerifyOutput(BaseModel):
 
 다음 모듈과의 연결: 이 출력이 `photomissions/{mission_id}/verify` 엔드포인트 최종 응답이 됨
 
----
 
 ### 모듈 간 인터페이스 설계
 
