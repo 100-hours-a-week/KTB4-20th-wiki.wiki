@@ -39,10 +39,10 @@ v1에서는 **Gemini 3.1 Pro**를 채택했다.
   Gemini 쪽이 앞선 경우가 있었음.
 - 속도: 스트리밍 기준 초당 생성 토큰 수가 Sonnet 대비 약 5배 빠름(약 340 vs 69 tokens/sec).
   `photomissions/verify`처럼 사용자가 화면 앞에서 즉시 결과를 기다리는 엔드포인트,
-  `itineraries/generate`의 로딩 체감 시간 단축에 직접 기여할 수 있을 것이라고 판단함.
+  `trips/place-selection`, `trips/course-recommendation`의 로딩 체감 시간 단축에 직접 기여할 수 있을 것이라고 판단함.
 - 비용: 입력 단가는 Sonnet과 동일($2/M 토큰), 출력 단가는 Sonnet이 근소하게 저렴($10 vs $12/M)하나,
   실제 프롬프트 크기(수백 토큰 수준)에서는 그 차이가 크지 않다고 판단함.
-- 하나의 구독 안에서 Gemini 3.1 Pro(추론이 중요한 `itineraries/generate`)와 Flash 계열
+- 하나의 구독 안에서 Gemini 3.1 Pro(추론이 중요한 `trips/place-selection`, `trips/course-recommendation`)와 Flash 계열
   (가벼운 `photomissions` 엔드포인트)을 작업별로 나눠 쓸 수 있어, 단일 구독 제약 안에서도
   작업 난이도별 티어링이 가능함.
 
