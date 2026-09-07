@@ -99,13 +99,13 @@ VLM(`photomissions/verify`)도 동일 provider 계열 사용한다.
 
 **엔드포인트별 고유 기법**
 
-photomissions/verify
+**photomissions/verify**
 - EXIF GPS 우선 필터: GPS 있으면 좌표 비교만으로 장소 인식 완료, VLM 호출 자체를 생략(가장 비용이 큰 경로를 필요한 경우에만 사용)
 - 이미지 리사이즈: 인코딩 병목 대응
 - 프롬프트 캐싱(System Prompt): prefill 병목 대응
 - 출력 형식 강제: decode 병목 대응(생성 토큰 수 최소화)
 
-trips/place-selection, trips/course-recommendation
+**trips/place-selection, trips/course-recommendation**
 - 후보 장소 캐싱(지역+카테고리): 외부 API 응답 지연 대응
 - 후보군 사전 필터링(카테고리 상위 N개): 프롬프트 길이 축소
 - 구조화 출력: LangChain/LangGraph `with_structured_output` 사용, 필요 시 GBNF로 전환
