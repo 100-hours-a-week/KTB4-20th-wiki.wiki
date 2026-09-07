@@ -26,9 +26,9 @@
 - ✅ 적용할 최적화 기법의 구체적 계획
 - ✅ 최적화 후 기대 성능 지표 (동일한 조건에서 latency, throughput 비교)
 
-### 제출 항목 1: 기존 모델의 추론 성능 지표
+## 제출 항목 1: 기존 모델의 추론 성능 지표
 
-## 사용할 LLM/VLM API
+### 사용할 LLM/VLM API
 
 v1에서는 **Gemini 3.1 Pro**를 채택했다.
 
@@ -65,7 +65,7 @@ VLM(`photomissions/verify`)도 동일 provider 계열 사용한다.
 
 ---
 
-### 제출 항목 2: 식별된 성능 병목 요소와 그 원인에 대한 분석
+## 제출 항목 2: 식별된 성능 병목 요소와 그 원인에 대한 분석
 
 **측정 구간 정의**
 
@@ -87,7 +87,7 @@ VLM(`photomissions/verify`)도 동일 provider 계열 사용한다.
 
 ---
 
-### 제출 항목 3: 적용할 최적화 기법의 구체적 계획
+## 제출 항목 3: 적용할 최적화 기법의 구체적 계획
 
 **공통 적용 기법**
 
@@ -113,7 +113,7 @@ itineraries/generate, itineraries/{itinerary_id}/generate
 
 ---
 
-### 제출 항목 4: 최적화 후 기대 성능 지표
+## 제출 항목 4: 최적화 후 기대 성능 지표
 
 **photomissions/verify**
 
