@@ -5,13 +5,11 @@
 - [[백엔드 위키|Backend-Wiki]]
 - [[AI 위키|AI-Wiki]]
 
-<details>
-<summary>클라우드</summary>
+### 클라우드
+ 
+- [[1단계: EC2 Docker Compose 초기 배포 설계|Cloud-Wiki]]
+  - [[EC2 사이징|EC2-사이징]]
 
-- [[클라우드 위키|Cloud-Wiki]]
-- [[EC2 사이징|EC2-사이징]]
-
-</details>
 
 
 <details>
