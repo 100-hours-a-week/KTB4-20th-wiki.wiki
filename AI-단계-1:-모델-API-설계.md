@@ -146,7 +146,6 @@ class GenerateRequest(BaseModel):
       "distance_to_next_m": 7700,
       "selected_for": [],
       "matched_preferences": [],
-      "reason": null
     },
     {
       "order": 2,
@@ -156,13 +155,8 @@ class GenerateRequest(BaseModel):
       "distance_to_next_m": 40,
       "selected_for": ["u_jiyoung"],
       "matched_preferences": ["문화_역사"],
-      "reason": "지영님의 '문화·역사' 취향이 반영됐어요"
     }
   ],
-  "preference_scores": {
-    "u_daniel": 0.82,
-    "u_jiyoung": 0.91
-  },
   "meta": {
     "model": "<llm-provider-tbd>",
     "prompt_version": "preference-synthesis-v1",
@@ -186,7 +180,6 @@ class Place(BaseModel):
     distance_to_next_m: int  # 마지막 장소는 다음이 없으므로 0
     selected_for: list[str]        # 필수 필드, 빈 리스트[] 가능 - 전체 공통 선택이면 빈 배열
     matched_preferences: list[str] # 필수 필드, 빈 리스트[] 가능
-    reason: str | None             # selected_for가 빈 배열이면 None
 
 class Validation(BaseModel):
     schema_passed: bool
