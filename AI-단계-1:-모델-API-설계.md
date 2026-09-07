@@ -16,6 +16,8 @@
 
 ---
 
+# 모델 API 설계
+
 ## ✅ 설계한 API의 엔드포인트 목록과 각 엔드포인트의 기능 설명
 
 ### 엔드포인트 목록
@@ -28,6 +30,33 @@
 | `POST /photomissions/{mission_id}/verify` | 제출된 사진을 Vision 기반으로 판정(성공/재시도유도/실패) |
 | `POST /itineraries/{itinerary_id}/revalidate` | 출발 전날(D-1) 배치로 날씨를 반영해 문제되는 장소를 대체 제안 |
 
+## 공통 사항
+
+아래는 5개 엔드포인트 전부에 적용되는 내용이다. 각 엔드포인트 섹션에서는 이 내용을 반복하지 않고, 특이사항만 짧게 덧붙인다.
+
+### 타입 정의 읽는 규칙 (Pydantic)
+
+문서 전체의 Pydantic 모델에 공통으로 적용되는 규칙이다.
+
+| 코드 | 뜻 |
+|---|---|
+| `field: str` | 키 필수, 값도 반드시 있어야 함 (예: `nickname: str`) |
+| `field: str \| None` | 키 필수, 값은 `null`이어도 됨 (예: `reason: str \| None`) |
+| `field: list[str]` | 키 필수, 값은 빈 배열 `[]`이어도 됨 (예: `deal_breakers: list[str]`) |
+
+### 인증 / 오류 처리
+
+- 인증: 서비스 간 호출이므로 사용자 로그인 토큰이 아닌 별도 내부 서비스 토큰(Bearer)을 사용한다.
+
+| 상황 | 코드 | 응답 |
+|---|---|---|
+| 입력 검증 실패 | 422 | Pydantic 스키마 기준 필드별 에러 메시지 |
+| 내부 서비스 토큰 없음·만료 | 401 | - |
+| `itinerary_id`/`mission_id` 없음 | 404 | - |
+| LLM 응답 파싱 실패 (재시도 후) | 500 | `retry_count` 포함 |
+| LLM 타임아웃 | 504 | - |
+| 지도 API 또는 백엔드 Phase 4 조회 실패 | 502 | 어느 하류(dependency)가 실패했는지 명시 |
+| rate limit 초과 | 429 | `Retry-After` 헤더 |
 
 ## ✅ API의 입력(JSON 혹은 Proto 메시지 등)과 출력 형식에 대한 명세서 (스키마, 예시 포함)
 
@@ -73,14 +102,7 @@
 
 ### 타입 정의 (Pydantic)
 
-아래부터 문서 전체의 Pydantic 모델에 공통으로 적용되는 규칙이다
-
-| 코드 | 뜻 |
-|---|---|
-| `field: str` | 키 필수, 값도 반드시 있어야 함 (예: `nickname: str`) |
-| `field: str \| None` | 키 필수, 값은 `null`이어도 됨 (예: `reason: str \| None`) |
-| `field: list[str]` | 키 필수, 값은 빈 배열 `[]`이어도 됨 (예: `deal_breakers: list[str]`) |
-
+필수/선택 여부를 읽는 규칙은 "공통 사항" 참고.
 
 ```python
 from pydantic import BaseModel, Field
@@ -304,7 +326,7 @@ class VerifyRequest(BaseModel):
 ```
 
 - `place_id`/`place_name`/`place_coordinates`가 필요한 이유: 응답에 `landmark: {name, fact}`가 나가려면 "이 미션이 어느 장소를 겨냥한 것인지"를 AI가 알아야 하기 때문이다.
-- `image_url` 검증(SSRF 방지)은 아래 "오류 처리 / 인증" 절 참고.
+- `image_url` 검증(SSRF 방지): 우리 CDN 도메인(`cdn.planit.internal` 등 허용 목록)에서 온 URL만 받고, 그 외는 422로 거부한다 — 임의 URL을 그대로 fetch하면 내부망을 스캔당할 수 있는 SSRF 위험이 있기 때문이다.
 
 ### 출력 (`POST /photomissions/{mission_id}/verify`)
 
@@ -623,18 +645,3 @@ curl -X POST https://ai.planit.internal/photomissions/ms_001/verify \
   }
 }
 ```
-
-### 오류 처리 / 인증
-
-| 상황 | 코드 | 응답 |
-|---|---|---|
-| 입력 검증 실패 | 422 | Pydantic 스키마 기준 필드별 에러 메시지 |
-| 내부 서비스 토큰 없음·만료 | 401 | - |
-| `itinerary_id`/`mission_id` 없음 | 404 | - |
-| LLM 응답 파싱 실패 (재시도 후) | 500 | `retry_count` 포함 |
-| LLM 타임아웃 | 504 | - |
-| 지도 API 또는 백엔드 Phase 4 조회 실패 | 502 | 어느 하류(dependency)가 실패했는지 명시 |
-| rate limit 초과 | 429 | `Retry-After` 헤더 |
-
-- 인증: 서비스 간 호출이므로 사용자 로그인 토큰이 아닌 별도 내부 서비스 토큰(Bearer)을 사용한다.
-- `image_url` 검증(`photomissions/verify`): 서버가 URL을 그대로 받아 fetch하면 임의 URL로 내부망을 스캔당할 수 있는 SSRF 위험이 있다. 우리 CDN 도메인(`cdn.planit.internal` 등 허용 목록)에서 온 URL만 받고, 그 외는 422로 거부한다.
