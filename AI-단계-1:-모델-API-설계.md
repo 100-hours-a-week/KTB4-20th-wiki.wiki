@@ -24,15 +24,14 @@
 
 | 엔드포인트 | 기능 |
 |---|---|
-| `POST /itineraries/generate` | 그룹 멤버들의 취향 데이터를 받아, AI가 장소를 추천하고 최적 동선을 생성해 반환. 핵심 엔드포인트 |
-| `POST /itineraries/{itinerary_id}/regenerate` | 장소 추가/삭제, 또는 멤버 나감·탈퇴 후 그룹 취향 반영률을 유지한 채 동선을 재조정 |
+| `POST /trips/place-selection` | 그룹 멤버들의 취향 데이터를 받아, AI가 장소를 추천하고 최적 동선을 생성해 반환. 핵심 엔드포인트 |
+| `POST /trips/regenerate` | 장소 추가/삭제, 또는 멤버 나감·탈퇴 후 그룹 취향 반영률을 유지한 채 동선을 AI로 재조정 |
 | `POST /photomissions/generate` | 확정된 동선과 그룹 취향을 바탕으로 포토미션 목록 생성 |
 | `POST /photomissions/{mission_id}/verify` | 제출된 사진을 Vision 기반으로 판정(성공/재시도유도/실패) |
-| `POST /itineraries/{itinerary_id}/revalidate` | 출발 전날(D-1) 배치로 날씨를 반영해 문제되는 장소를 대체 제안 |
 
 ## 공통 사항
 
-아래는 5개 엔드포인트 전부에 적용되는 내용이다. 각 엔드포인트 섹션에서는 이 내용을 반복하지 않고, 특이사항만 짧게 덧붙인다.
+아래는 4개 엔드포인트 전부에 적용되는 내용이다. 각 엔드포인트 섹션에서는 이 내용을 반복하지 않고, 특이사항만 짧게 덧붙인다.
 
 ### 타입 정의 읽는 규칙 (Pydantic)
 
@@ -53,10 +52,10 @@
 | 입력 검증 실패 | 422 | Pydantic 스키마 기준 필드별 에러 메시지 |
 | 내부 서비스 토큰 없음·만료 | 401 | - |
 | `itinerary_id`/`mission_id` 없음 | 404 | - |
+| rate limit 초과 | 429 | `Retry-After` 헤더 |
 | LLM 응답 파싱 실패 (재시도 후) | 500 | `retry_count` 포함 |
 | LLM 타임아웃 | 504 | - |
 | 지도 API 또는 백엔드 Phase 4 조회 실패 | 502 | 어느 하류(dependency)가 실패했는지 명시 |
-| rate limit 초과 | 429 | `Retry-After` 헤더 |
 
 ## ✅ API의 입력(JSON 혹은 Proto 메시지 등)과 출력 형식에 대한 명세서 (스키마, 예시 포함)
 
@@ -74,58 +73,71 @@
 
 같은 기준을 다른 필드에도 적용해보면: `members[].nickname`도 사실 정적 데이터다(유저 프로필 정보라 요청마다 바뀌는 값이 아님). 원칙대로면 AI는 `user_id`만 받고, 결과의 `reason` 문구도 "지영님의 취향이 반영됐어요" 같은 완성된 문장 대신 `selected_for`(유저 ID)와 `matched_preferences`(취향 태그)만 주고, 닉네임을 채워 넣는 건 그 값을 소유한 백엔드가 하는 게 원칙적으로는 더 맞다. 다만 지금 설계는 LLM이 "지영님과 채령님의 취향이 겹쳐서 골랐어요"처럼 상황마다 다르게 서술하는 문장까지 한 번에 생성하는 걸 의도했어서, 이 경우엔 닉네임을 예외적으로 유지했다.
 
-### 입력 (`POST /itineraries/generate`)
+### 입력 (`POST /trips/place-selection`)
 
 ```json
 {
-  "room_id": "room_20260826_001",
-  "region": "경주",
-  "date_range": { "start": "2026-08-26", "end": "2026-08-26" },
-  "members": [
-    {
-      "user_id": "u_daniel",
-      "nickname": "Daniel",
-      "survey_result": [4, 3, 5, 2, 2, 3, 5, 4, 5, 1, 1, 2, 3, 3, 4],
-      "deal_breakers": ["매운_음식", "장거리_도보"],
-      "must_visit": [{ "place_query": "황리단길" }]
-    },
-    {
-      "user_id": "u_jiyoung",
-      "nickname": "지영",
-      "survey_result": [5, 5, 4, 3, 2, 3, 2, 2, 1, 1, 1, 1, 2, 2, 3],
-      "deal_breakers": [],
-      "must_visit": []
+        "region": E_Region, // TODO: 필수, E_Region 정의 필요
+        "date_range": {
+            "start_date": str, // 필수, ISO 8601 calendar date("YYYY-MM-DD") 형식
+            "end_date": str, // 필수, ISO 8601 calendar date("YYYY-MM-DD") 형식            
+        },
+        "members": [
+            {
+                "user": I_Member, // TODO: 필수, 백엔드 "Member" 테이블 객체(Entity) 기준 타입 정의 필요
+                "survey_result": int[], // 필수, 15개 문항으로 고정
+                "deal_breakers": E_Breaker[], // TODO: 필수, 없을 경우 빈 배열, E_Breaker 타입 정의 필요
+                "must_visit": MustVisit[] // TODO: 필수, 없을 경우 빈 배열, I_Must_Visit 타입 정의 필요
+            },
+            // ...
+        ]
     }
-  ]
-}
 ```
 
-### 타입 정의 (Pydantic)
+### 타입 정의(Pydantic)
 
 필수/선택 여부를 읽는 규칙은 "공통 사항" 참고.
 
 ```python
-from pydantic import BaseModel, Field
-
-class MustVisit(BaseModel):
-    place_query: str
-
-class Member(BaseModel):
-    user_id: str
-    nickname: str
-    survey_result: list[int] = Field(min_length=15, max_length=15)
-    deal_breakers: list[str]   # 필수 필드. 값 자체는 빈 리스트[] 허용
-    must_visit: list[MustVisit]  # 필수 필드. 값 자체는 빈 리스트[] 허용
+enum E_Region(BaseModel):
+    SEOUL: '서울',
+    INCHEON: '인천',
+    // TODO: 프론트엔드 "여행 지역" 리스트 기준 타입 정의 필요
 
 class DateRange(BaseModel):
     start: str  # YYYY-MM-DD
     end: str    # YYYY-MM-DD
 
+class User(BaseModel):
+    user_id: str
+    nickname: str
+    // TODO: 백엔드 "Member" 테이블 Entity 기준 타입 정의 필요
+
+enum E_Breaker(BaseModel):
+    INSIDE: 'inside',
+    OUTSIDE: 'outside',
+    SEAFOOD: 'seafood',
+    DRINKING_PARTY: 'drinking_party',
+    NOISY_PLACE: 'noisy_place',
+    // TODO: 프론트엔드 "E_Breaker" 테이블 Entity 기준 타입 정의 필요
+
+
+class MustVisit(BaseModel):
+    place_name: str
+    address: str
+    // TODO: I_Must_Visit 타입 정의 필요
+
+class Member(BaseModel):
+    user: User
+    survey_result: int[] = Field(min_length=15, max_length=15)
+    deal_breakers: E_Breaker[]   # 필수 필드, 값 자체는 빈 리스트[] 허용
+    must_visit: MustVisit[]  # 필수 필드, 값 자체는 빈 리스트[] 허용
+
 class GenerateRequest(BaseModel):
     room_id: str
     region: str
     date_range: DateRange
-    members: list[Member] = Field(min_length=1)
+    members: Member[]
 ```
 
 - `survey_result`: 카테고리 5개×문항 3개 리커트 척도 원본 응답을 고정된 순서의 정수 배열(15개, 항상 이 길이)로 담는다. 문항 텍스트나 카테고리 이름 같은 정적 메타데이터는 프론트엔드가 이미 갖고 있으므로 백엔드·AI 서버는 계산에 필요한 숫자 값만 주고받는다(백엔드 ERD 복잡도를 늘리지 않기 위한 결정). 인덱스 0~2=문화·역사, 3~5=자연·힐링, 6~8=미식, 9~11=액티비티, 12~14=편의·쇼핑 순서로 고정하며, 이 순서 자체가 프론트·백엔드·AI 세 팀이 공유하는 계약이므로 코드에 상수로 박아두고 어느 한쪽에서 임의로 바꾸지 않는다. (백엔드와 세부 필드명은 추후 재확인 예정)
@@ -134,74 +146,51 @@ class GenerateRequest(BaseModel):
 
 ```json
 {
-  "success": true,
-  "request_id": "a3f9e21c-4b8e-4a2b-9e7a-1d6f8b2c0e91",
-  "itinerary_id": "it_20260826_001",
-  "places": [
-    {
-      "order": 1,
-      "place_id": "kko_38211",
-      "name": "경주역",
-      "category": "관광명소",
-      "distance_to_next_m": 7700,
-      "selected_for": [],
-      "matched_preferences": [],
-    },
-    {
-      "order": 2,
-      "place_id": "kko_90142",
-      "name": "황리단길",
-      "category": "관광명소",
-      "distance_to_next_m": 40,
-      "selected_for": ["u_jiyoung"],
-      "matched_preferences": ["문화_역사"],
+      "status_code": T_Response_Status_Code, // TODO: 필수, T_Response 정의 필요
+      "message": T_Response_Message, // TODO: 필수, T_Response 정의 필요
+      "data": {
+        "places": [
+          {  // v1
+            "id": str, // TODO: 필수, Google API와 동일한 키 네이밍 필요, Hash 값
+            "displayName": { "text": str, "languageCode": str }, // TODO: 필수, Google API와 동일한 키 네이밍 필요
+            "location": { "latitude": float, "longitude": float }, // TODO: 필수, Google API와 동일한 키 네이밍 필요
+            "types": E_GooglePlaceType[], // TODO: 필수, Google API와 동일한 키 네이밍 필요, E_GooglePlaceType 정의 필요
+            "selected_for": I_Member[], // TODO: 필수, 백엔드 "Member" 테이블 객체(Entity) 기준 타입 정의 필요, 없을 경우 빈 배열
+            "matched_preferences": T_Preference[], // TODO: 필수, T_Preference 타입 정의 필요, 없을 경우 빈 배열
+          },
+        ]
+      }
     }
-  ],
-  "meta": {
-    "model": "<llm-provider-tbd>",
-    "prompt_version": "preference-synthesis-v1",
-    "generation_time_ms": 4820,
-    "ttft_ms": null,
-    "decode_ms": null,
-    "output_tokens": null,
-    "cache_hit_count": null,
-    "validation": { "schema_passed": true },
-    "retry_count": 0
-  }
-}
 ```
 
 ```python
 class Place(BaseModel):
-    order: int
-    place_id: str
-    name: str
-    category: str
-    distance_to_next_m: int  # 마지막 장소는 다음이 없으므로 0
-    selected_for: list[str]        # 필수 필드, 빈 리스트[] 가능 - 전체 공통 선택이면 빈 배열
-    matched_preferences: list[str] # 필수 필드, 빈 리스트[] 가능
+    id: str, // TODO: 필수, Google API와 동일한 키 네이밍 필요, Hash 값
+    displayName: { // TODO: 필수, Google API와 동일한 키 네이밍 필요
+        "text": str,
+        "languageCode": str,
+    },
+    location: { // TODO: 필수, Google API와 동일한 키 네이밍 필요
+        "latitude": float,
+        "longitude": float,
+    },
+    types: E_GooglePlaceType[] # TODO: 필수, Google API와 동일한 키 네이밍 필요, E_GooglePlaceType 정의 필요
+    selected_for: I_Member[] # TODO: 필수, 백엔드 "Member" 테이블 객체(Entity) 기준 타입 정의 필요, 없을 경우 빈 배열
+    matched_preferences: T_Preference[] # TODO: 필수, T_Preference 타입 정의 필요, 없을 경우 빈 배열
 
-class Validation(BaseModel):
-    schema_passed: bool
-
-class Meta(BaseModel):
-    model: str
-    prompt_version: str
-    generation_time_ms: int
-    ttft_ms: int | None          # 2단계 병목 분석용 - 첫 토큰까지 걸린 시간
-    decode_ms: int | None        # generation_time_ms - ttft_ms
-    output_tokens: int | None    # ms/token 산출용
-    cache_hit_count: int | None  # 캐싱 적용 후 히트한 항목 수
-    validation: Validation
-    retry_count: int
+type T_Response(BaseModel):
+    status_code: 200 | 404 | 500,
+    message: "place_selection_success" | "invalid_request" | "internal_server_error"
 
 class GenerateResponse(BaseModel):
-    success: bool
-    request_id: str
-    itinerary_id: str
-    places: list[Place]
-    preference_scores: dict[str, float]  # key=user_id, value=0~1
-    meta: Meta
+    status_code: T_Response.Status_Code,
+    message: T_Response.Message,
+    data: {
+        request_id: str
+        itinerary_id: str
+        places: list[Place]
+        preference_scores: dict[str, float]  # key=user_id, value=0~1
+    }
 ```
 
 - `success` / `request_id`: 모든 응답 공통 봉투(envelope). `request_id`는 로그 추적과 실패 재현에 쓴다.
