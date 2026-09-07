@@ -25,7 +25,7 @@
 | 엔드포인트 | 기능 |
 |---|---|
 | `POST /trips/place-selection` | 그룹 멤버들의 취향 데이터를 받아, AI가 장소를 추천하고 최적 동선을 생성해 반환. 핵심 엔드포인트 |
-| `POST /trips/regenerate` | 장소 추가/삭제, 또는 멤버 나감·탈퇴 후 그룹 취향 반영률을 유지한 채 동선을 AI로 재조정 |
+| `POST /trips/course-recommendation` | 취향 우선 코스, 외부요인 우선 코스를 AI로 생성 |
 | `POST /photomissions/generate` | 확정된 동선과 그룹 취향을 바탕으로 포토미션 목록 생성 |
 | `POST /photomissions/{mission_id}/verify` | 제출된 사진을 Vision 기반으로 판정(성공/재시도유도/실패) |
 
@@ -336,101 +336,6 @@ class VerifyResponse(BaseModel):
 - `result`: `success` | `retry` | `fail` 3단계. 이분법(성공/실패)이 아니라 애매한 신뢰도 구간을 `retry`로 따로 둔다.
 - `landmark`: 랜드마크 인식에 성공했을 때만 채워지는 nullable 필드. `name`은 요청으로 받은 `place_name`을 그대로 반영하고, `fact`만 LLM이 새로 생성한다.
 - `match_score`가 애매한 구간(예: 0.5~0.8)일 때 `retry`로 분류하는 임계값은 2단계에서 평가셋으로 확정한다.
-
-### 그 외 엔드포인트 요약 명세
-
-**`POST /itineraries/{itinerary_id}/regenerate`**
-```json
-// 요청 - 멤버 이탈로 재조정하는 경우
-{
-  "trigger": "member_left",
-  "member_id": "u_jiyoung"
-}
-```
-```json
-// 요청 - 장소 추가로 재조정하는 경우
-{
-  "trigger": "place_added",
-  "place_query": "동궁과 월지"
-}
-```
-```json
-// 요청 - 장소 삭제로 재조정하는 경우
-{
-  "trigger": "place_removed",
-  "place_id": "kko_90142"
-}
-```
-```json
-// 응답 - generate와 완전히 동일한 shape
-{
-  "itinerary_id": "it_20260826_001",
-  "places": [ "..." ],
-  "preference_scores": { "...": "..." }
-}
-```
-
-"트리거별로 필수 필드가 달라진다"는 규칙은 표보다 discriminated union(태그된 유니온)으로 표현하는 게 더 정확하다. `trigger` 값(태그)마다 별도 타입을 두면, 잘못된 조합(예: `place_added`인데 `member_id`가 옴)은 애초에 타입 검증에서 걸러진다.
-
-```python
-from typing import Literal
-
-class PlaceAdded(BaseModel):
-    trigger: Literal["place_added"]
-    place_query: str
-
-class PlaceRemoved(BaseModel):
-    trigger: Literal["place_removed"]
-    place_id: str
-
-class MemberLeft(BaseModel):
-    trigger: Literal["member_left"]
-    member_id: str
-
-class MemberRemoved(BaseModel):
-    trigger: Literal["member_removed"]
-    member_id: str
-
-RegenerateRequest = PlaceAdded | PlaceRemoved | MemberLeft | MemberRemoved
-RegenerateResponse = GenerateResponse  # generate와 완전히 동일한 shape
-```
-
-- `place_id` / `place_query`가 없으면 어떤 장소가 추가·삭제됐는지 AI가 알 방법이 없어서, 트리거별로 필수 필드를 다르게 뒀다.
-- 응답이 `generate`와 같은 이유: 재조정도 결국 바뀐 조건으로 동선을 다시 만드는 것이라 새 스키마를 따로 만들 이유가 없다.
-
-**`POST /itineraries/{itinerary_id}/revalidate`**
-```json
-// 요청
-{ "check_date": "2026-08-25" }
-```
-```json
-// 응답
-{
-  "has_changes": true,
-  "changes": [
-    {
-      "original_place_id": "kko_38211",
-      "reason": "폭우 예보로 실외 장소 방문이 어려움",
-      "replacement_place_id": "kko_55201"
-    }
-  ]
-}
-```
-```python
-class Change(BaseModel):
-    original_place_id: str
-    reason: str
-    replacement_place_id: str
-
-class RevalidateRequest(BaseModel):
-    check_date: str  # YYYY-MM-DD
-
-class RevalidateResponse(BaseModel):
-    has_changes: bool
-    changes: list[Change]  # 필수 필드, has_changes가 False면 빈 리스트
-```
-
-- 출발 전날(D-1) 배치가 이 엔드포인트를 호출해 날씨 문제로 대체가 필요한 장소만 뽑아 돌려준다. `has_changes`가 `false`면 원래 동선 그대로 진행한다.
 
 ## ✅ 해당 API가 서비스 전체 구조에서 차지하는 역할과 연동 관계에 대한 설명
 
