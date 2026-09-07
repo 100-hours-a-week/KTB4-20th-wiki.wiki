@@ -94,15 +94,6 @@ itineraries/generate, itineraries/{itinerary_id}/generate
 
 ### 제출 항목 4: 최적화 후 기대 성능 지표
 
-**itineraries/generate, itineraries/{itinerary_id}/generate**
-
-| 시나리오 | 항목 | 최적화 전 | 최적화 후 | 개선율 |
-|---|---|---|---|---|
-| 평시 | 평균 latency | TBD | TBD | TBD |
-| 평시 | 구조화 출력 1차 성공률 | TBD | TBD | TBD |
-| 특정 시간대 집중 | throughput | TBD | TBD | TBD |
-| 특정 시간대 집중 | 평균 latency | TBD | TBD | TBD |
-
 **photomissions/verify**
 
 | 시나리오 | 항목 | 최적화 전 | 최적화 후 | 개선율 |
@@ -113,5 +104,14 @@ itineraries/generate, itineraries/{itinerary_id}/generate
 | 성수기 | 평균 latency | TBD | TBD | TBD |
 
 참고: EXIF 있음/없음 케이스도 별도로 나눠서 측정(1차 필터 효과 검증용)
+
+**itineraries/generate, itineraries/{itinerary_id}/generate**
+
+| 시나리오 | 항목 | 최적화 전 | 최적화 후 | 개선율 |
+|---|---|---|---|---|
+| 평시 | 평균 latency | TBD | TBD | TBD |
+| 평시 | 구조화 출력 1차 성공률 | TBD | TBD | TBD |
+| 특정 시간대 집중 | throughput | TBD | TBD | TBD |
+| 특정 시간대 집중 | 평균 latency | TBD | TBD | TBD |
 
 모든 TBD 값은 제출 항목 1~2의 기준선 구성과 제출 항목 3의 최적화 기법을 실제 코드로 구현한 뒤, 동일 테스트 데이터(사진·미션 세트, 취향 데이터·장소 세트)로 최적화 전/후를 각각 측정하여 작성할 계획
