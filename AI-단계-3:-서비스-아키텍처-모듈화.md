@@ -55,11 +55,424 @@ flowchart TB
 
 ### 모듈 책임(domain)과 기능 설명
 
-모듈 | 담당 기능 | 이 모듈로 분리한 이유
--- | -- | --
-place-selection | 그룹 취향 계산(결정론적 수식) + 장소 후보 조회(Google Places API) + LLM 기반 장소 선정 | 세 단계 모두 "그룹 취향에 맞는 장소를 고른다"는 하나의 목적을 위한 파이프라인이라 하나의 모듈로 응집시킴. 취향 계산·장소 조회·선정 로직이 서로 강하게 의존해 함께 변경되는 경우가 많아, 나눠두면 오히려 유지보수 시 여러 파일을 오가야 함
-photomissions/generate | 확정된 동선을 바탕으로 포토미션 문구 생성 | LLM을 사용하는 생성 작업이라는 공통점이 있으나, 실시간 제약이 낮고 호출 시점이 달라 place-selection과는 별도 엔드포인트로 분리
-photomissions/verify | 사진 판정(Vision 모델) | 이미지라는 별도 모달리티를 다루고, VLM이라는 다른 종류의 모델이 필요해 텍스트 전용 모듈과 분리
+모듈명 | 엔드포인트 | 처리 단계 | 버전
+-- | -- | -- | --
+장소 선정 모듈 | POST /place-selection | ① 그룹 취향 판정 → ② 장소 후보 조회 및 필터링 → ③ 장소 선정(LLM) | v1
+동선 추천 모듈 | POST /route-recommendation(가칭) | ① 취향우선 코스(장소 선정+순서, LLM) / ② 외부요인 코스(장소 선정+순서, LLM) | v3 신규
+포토미션 생성 모듈 | POST /photomissions/generate | ① 미션 유형 판정 → ② 미션 문구 생성(LLM) | v1
+포토미션 검증 모듈 | POST /photomissions/{mission_id}/verify | ① 장소/EXIF 사전 확인 → ② 사진 판정(VLM) + 등급 변환 | v1
+
+#### 1. 장소 선정 모듈
+
+**모듈 개요**: 그룹원들의 설문 응답을 바탕으로 여행 일정에 포함할 장소를 선정한다. `POST /place-selection`
+
+---
+
+**처리 단계 ① 그룹 취향 판정**
+
+담당 기능: 그룹원 개인별 설문 응답을 카테고리별 그룹 대표 점수로 통합한다. 평균이 동점일 경우 분산이 작은 쪽을, 그마저 동점이면 경로 거리가 짧은 쪽을 우선한다.
+
+입력 스키마
+```python
+class MemberSurvey(BaseModel):
+    user_id: str
+    survey_result: list[int] = Field(min_length=15, max_length=15)
+
+class PreferenceInput(BaseModel):
+    members: list[MemberSurvey]
+```
+
+입력 예시
+```json
+{
+  "members": [
+    { "user_id": "u_daniel", "survey_result": [4,3,5,2,2,3,5,4,5,1,1,2,3,3,4] },
+    { "user_id": "u_jiyoung", "survey_result": [5,5,4,3,2,3,2,2,1,1,1,1,2,2,3] }
+  ]
+}
+```
+
+출력 스키마
+```python
+class PreferenceScore(BaseModel):
+    category: Literal["HISTORY_CULTURE", "NATURE_HEALING", "FOOD", "ACTIVITY", "CONVENIENCE_SHOPPING"]
+    score: float
+
+class GroupPreference(BaseModel):
+    scores: list[PreferenceScore]
+```
+
+출력 예시
+```json
+{
+  "scores": [
+    { "category": "HISTORY_CULTURE", "score": 4.2 },
+    { "category": "FOOD", "score": 4.7 }
+  ]
+}
+```
+
+다음 단계와의 연결: `scores`가 ②의 조회 우선순위 기준으로 사용됨
+
+---
+
+**처리 단계 ② 장소 후보 조회 및 필터링**
+
+담당 기능: 그룹 취향 점수가 높은 카테고리 기준으로 Google Places API를 호출해 후보를 조회하고, 회피 카테고리·영업시간으로 하드 필터링한다.
+
+입력 스키마
+```python
+class CandidateFetchInput(BaseModel):
+    region: str
+    preference: GroupPreference
+    deal_breakers: list[str]
+```
+
+입력 예시
+```json
+{
+  "region": "경주",
+  "preference": { "scores": [{ "category": "FOOD", "score": 4.7 }] },
+  "deal_breakers": ["시끄러운_곳", "실내_활동"]
+}
+```
+
+출력 스키마
+```python
+class CandidatePlace(BaseModel):
+    id: str
+    displayName: dict
+    location: dict
+    types: list[str]
+
+class CandidateFetchOutput(BaseModel):
+    candidates: list[CandidatePlace]
+```
+
+출력 예시
+```json
+{
+  "candidates": [
+    { "id": "ChIJ...", "displayName": { "text": "황남 옥수수빵" }, "location": { "latitude": 35.8352, "longitude": 129.2103 }, "types": ["bakery", "cafe"] }
+  ]
+}
+```
+
+다음 단계와의 연결: `candidates`가 ③의 후보 목록으로 전달됨
+
+---
+
+**처리 단계 ③ 장소 선정 (LLM)**
+
+담당 기능: 후보 장소 중 그룹 취향에 맞는 장소를 최종 선정하고, 반영된 카테고리·사용자를 표시한다.
+
+입력 스키마
+```python
+class SelectionInput(BaseModel):
+    preference: GroupPreference
+    candidates: list[CandidatePlace]
+    must_visit: list[str]
+```
+
+입력 예시
+```json
+{
+  "preference": { "scores": [{ "category": "FOOD", "score": 4.7 }] },
+  "candidates": [{ "id": "ChIJ...", "displayName": { "text": "황남 옥수수빵" } }],
+  "must_visit": ["황리단길"]
+}
+```
+
+출력 스키마
+```python
+class SelectedPlace(BaseModel):
+    id: str
+    displayName: dict
+    location: dict
+    types: list[str]
+    selected_for: list[str]
+    matched_preferences: list[str]
+
+class SelectionOutput(BaseModel):
+    places: list[SelectedPlace]
+```
+
+출력 예시
+```json
+{
+  "places": [
+    { "id": "ChIJ...", "displayName": { "text": "황남 옥수수빵" }, "location": { "latitude": 35.8352, "longitude": 129.2103 }, "types": ["bakery"], "selected_for": ["u_daniel"], "matched_preferences": ["FOOD"] }
+  ]
+}
+```
+
+다음 모듈과의 연결: 이 출력이 `place-selection` 엔드포인트 최종 응답(`data.places`)이 되어 Spring으로 전달됨
+
+---
+
+#### 2. 동선 추천 모듈
+
+**모듈 개요**: v3 신규. 확정된 장소 후보를 바탕으로 취향우선 코스와 외부요인우선 코스, 두 가지 경로안을 생성한다. 최단거리 코스(1안)는 Spring이 별도로 계산하며 이 모듈의 범위가 아니다. `POST /route-recommendation`(가칭)
+
+---
+
+**처리 단계 ① 취향우선 코스 계산 (LLM)**
+
+담당 기능: 그룹 취향 점수와 후보 장소 목록을 바탕으로, 취향 적합도가 가장 높은 장소 조합과 방문 순서를 선정한다.
+
+입력 스키마
+```python
+class PreferenceRouteInput(BaseModel):
+    preference: GroupPreference
+    candidates: list[CandidatePlace]
+    must_visit: list[str]
+    fixed_waypoints: list[str]  # 동선 편집 시 그룹장이 추가한 장소(고정 경유점)
+```
+
+입력 예시
+```json
+{
+  "preference": { "scores": [{ "category": "FOOD", "score": 4.7 }] },
+  "candidates": [{ "id": "ChIJ...", "displayName": { "text": "황남 옥수수빵" } }],
+  "must_visit": ["황리단길"],
+  "fixed_waypoints": []
+}
+```
+
+출력 스키마
+```python
+class RoutePlace(BaseModel):
+    id: str
+    displayName: dict
+    location: dict
+    types: list[str]
+    selected_for: list[str]
+    matched_preferences: list[str]
+    order: int
+
+class PreferenceRouteOutput(BaseModel):
+    course_type: Literal["preference"]
+    places: list[RoutePlace]
+```
+
+출력 예시
+```json
+{
+  "course_type": "preference",
+  "places": [
+    { "id": "ChIJ...", "displayName": { "text": "황남 옥수수빵" }, "location": { "latitude": 35.8352, "longitude": 129.2103 }, "types": ["bakery"], "selected_for": ["u_daniel"], "matched_preferences": ["FOOD"], "order": 1 }
+  ]
+}
+```
+
+다음 단계와의 연결: 별도 없음(독립 실행, ②와 동시 계산)
+
+---
+
+**처리 단계 ② 외부요인 코스 계산 (LLM)**
+
+담당 기능: 날씨·혼잡도·운영시간 등 외부 변수를 우선 반영해, 문제되는 장소를 배제하고 안전한 조합으로 장소와 순서를 선정한다.
+
+입력 스키마
+```python
+class ExternalFactor(BaseModel):
+    place_id: str
+    weather_risk: bool
+    congestion_level: Literal["low", "medium", "high"]
+
+class ExternalRouteInput(BaseModel):
+    candidates: list[CandidatePlace]
+    external_factors: list[ExternalFactor]
+    must_visit: list[str]
+    fixed_waypoints: list[str]
+```
+
+입력 예시
+```json
+{
+  "candidates": [{ "id": "ChIJ...", "displayName": { "text": "첨성대" } }],
+  "external_factors": [{ "place_id": "ChIJ...", "weather_risk": false, "congestion_level": "medium" }],
+  "must_visit": [],
+  "fixed_waypoints": []
+}
+```
+
+출력 스키마
+```python
+class ExternalRouteOutput(BaseModel):
+    course_type: Literal["external"]
+    places: list[RoutePlace]
+```
+
+출력 예시
+```json
+{
+  "course_type": "external",
+  "places": [
+    { "id": "ChIJ...", "displayName": { "text": "첨성대" }, "location": { "latitude": 35.8347, "longitude": 129.2192 }, "types": ["tourist_attraction"], "selected_for": [], "matched_preferences": [], "order": 1 }
+  ]
+}
+```
+
+다음 모듈과의 연결: ①, ②의 출력과 Spring이 계산한 1안(최단거리)이 함께 경로 추천 페이지의 3개 카드로 프론트에 전달됨
+
+**재계산 시나리오 반영**
+
+여행 동선 페이지에서 그룹장이 장소를 추가하면, 그 장소는 `fixed_waypoints`(user_id 없는 그룹 공용 고정 경유점)로 처리되어 재계산 시 반드시 경로에 포함되며, 기존 선정 로직(취향/외부요인 판단)은 다시 실행되지 않고 순서만 재조정된다.
+
+---
+
+#### 3. 포토미션 생성 모듈
+
+**모듈 개요**: 확정된 동선을 바탕으로, 각 장소에서 수행할 포토미션을 생성한다. `POST /photomissions/generate`
+
+---
+
+**처리 단계 ① 미션 유형 판정**
+
+담당 기능: 장소별 `selected_for` 배열 길이를 기준으로, 그룹 전체가 함께 수행할 미션인지(group) 개인별로 수행할 미션인지(individual) 결정론적으로 판정한다.
+
+입력 스키마
+```python
+class TypeJudgeInput(BaseModel):
+    place_id: str
+    selected_for: list[str]
+```
+
+입력 예시
+```json
+{ "place_id": "kko_90142", "selected_for": ["u_jiyoung"] }
+```
+
+출력 스키마
+```python
+class TypeJudgeOutput(BaseModel):
+    place_id: str
+    scope: Literal["group", "individual"]
+```
+
+출력 예시
+```json
+{ "place_id": "kko_90142", "scope": "individual" }
+```
+
+판정 규칙: `selected_for`가 비어있거나 2인 이상이면 `group`, 정확히 1명이면 `individual`
+
+다음 단계와의 연결: `scope`가 ②의 문구 생성 조건으로 전달됨
+
+---
+
+**처리 단계 ② 미션 문구 생성 (LLM)**
+
+담당 기능: 확정된 장소·유형 정보를 받아, 해당 장소·유형에 어울리는 미션 문구를 생성한다.
+
+입력 스키마
+```python
+class MissionGenInput(BaseModel):
+    place_id: str
+    place_name: str
+    scope: Literal["group", "individual"]
+```
+
+입력 예시
+```json
+{ "place_id": "kko_90142", "place_name": "황리단길", "scope": "individual" }
+```
+
+출력 스키마
+```python
+class Mission(BaseModel):
+    mission_id: str
+    place_id: str
+    description: str
+    scope: Literal["group", "individual"]
+```
+
+출력 예시
+```json
+{ "mission_id": "ms_002", "place_id": "kko_90142", "description": "지역 대표 음식 촬영하기", "scope": "individual" }
+```
+
+다음 모듈과의 연결: 이 출력이 `photomissions/generate` 엔드포인트 최종 응답(`missions[]`)이 됨
+
+---
+
+#### 4. 포토미션 검증 모듈
+
+**모듈 개요**: 사용자가 제출한 미션 인증 사진을 판정한다. `POST /photomissions/{mission_id}/verify`
+
+---
+
+**처리 단계 ① 장소/EXIF 사전 확인**
+
+담당 기능: 업로드된 사진의 EXIF GPS 메타데이터를 확인해, 좌표가 있으면 목표 장소와의 거리 비교만으로 장소 인식을 완료한다. VLM 호출 여부를 이 단계에서 결정한다.
+
+입력 스키마
+```python
+class ExifCheckInput(BaseModel):
+    image_url: str
+    target_lat: float
+    target_lng: float
+```
+
+입력 예시
+```json
+{ "image_url": "https://cdn.../xyz.jpg", "target_lat": 35.8347, "target_lng": 129.2192 }
+```
+
+출력 스키마
+```python
+class ExifCheckOutput(BaseModel):
+    gps_found: bool
+    location_matched: bool | None
+    needs_vlm: bool
+```
+
+출력 예시
+```json
+{ "gps_found": true, "location_matched": true, "needs_vlm": false }
+```
+
+다음 단계와의 연결: `needs_vlm`이 true인 경우에만 ②(VLM)가 호출됨. false면 `location_matched` 값이 바로 등급 변환 규칙으로 전달됨
+
+---
+
+**처리 단계 ② 사진 판정 (VLM) + 등급 변환**
+
+담당 기능: EXIF로 판정이 안 된 경우, VLM이 이미지와 미션 설명을 함께 보고 장소 일치도·미션 수행 여부를 연속 점수(match_score)로 산출한다. 이 점수를 결정론적 임계치 규칙으로 success/retry/fail 등급으로 변환한다.
+
+입력 스키마
+```python
+class VerifyInput(BaseModel):
+    image_url: str
+    mission_description: str
+    target_place_name: str
+```
+
+입력 예시
+```json
+{ "image_url": "https://cdn.../xyz.jpg", "mission_description": "지역 대표 음식 촬영하기", "target_place_name": "황남 옥수수빵" }
+```
+
+출력 스키마
+```python
+class VerifyOutput(BaseModel):
+    match_score: float
+    result: Literal["success", "retry", "fail"]
+    landmark: dict | None
+    message: str
+```
+
+출력 예시
+```json
+{ "match_score": 0.92, "result": "success", "landmark": { "name": "첨성대", "fact": "신라시대 천문관측대" }, "message": "사진에서 유적지가 확인됐어요" }
+```
+
+등급 변환 규칙: `match_score >= 0.8`이면 success, `0.5~0.8`이면 retry, `0.5 미만`이면 fail
+
+다음 모듈과의 연결: 이 출력이 `photomissions/{mission_id}/verify` 엔드포인트 최종 응답이 됨
+
+---
 
 ### 모듈 간 인터페이스 설계
 
