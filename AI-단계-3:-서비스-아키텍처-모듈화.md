@@ -58,7 +58,7 @@ flowchart TB
 모듈명 | 엔드포인트 | 처리 단계 | 버전
 -- | -- | -- | --
 장소 선정 모듈 | POST /place-selection | ① 그룹 취향 판정 → ② 장소 후보 조회 및 필터링 → ③ 장소 선정(LLM) | v1
-동선 추천 모듈 | POST /route-recommendation | ① 취향우선 코스(장소 선정+순서, LLM) / ② 외부요인 코스(장소 선정+순서, LLM) | v3 신규
+동선 추천 모듈 | POST /course-recommendation | ① 취향우선 코스(장소 선정+순서, LLM) / ② 외부요인 코스(장소 선정+순서, LLM) | v3 신규
 포토미션 생성 모듈 | POST /photomissions/generate | ① 미션 유형 판정 → ② 미션 문구 생성(LLM) | v1
 포토미션 검증 모듈 | POST /photomissions/{mission_id}/verify | ① 장소/EXIF 사전 확인 → ② 사진 판정(VLM) + 등급 변환 | v1
 
