@@ -323,25 +323,25 @@ class ExternalRouteOutput(BaseModel):
 입력 스키마
 ```python
 class TypeJudgeInput(BaseModel):
-    place_id: str
+    id: str
     selected_for: list[str]
 ```
 
 입력 예시
 ```json
-{ "place_id": "ChIJq6q6q6q6q6qRZ0000000000", "selected_for": ["u_jiyoung"] }
+{ "id": "ChIJq6q6q6q6q6qRZ0000000000", "selected_for": ["u_jiyoung"] }
 ```
 
 출력 스키마
 ```python
 class TypeJudgeOutput(BaseModel):
-    place_id: str
+    id: str
     scope: Literal["group", "individual"]
 ```
 
 출력 예시
 ```json
-{ "place_id": "ChIJq6q6q6q6q6qRZ0000000000", "scope": "individual" }
+{ "id": "ChIJq6q6q6q6q6qRZ0000000000", "scope": "individual" }
 ```
 
 판정 규칙: `selected_for`가 비어있거나 2인 이상이면 `group`, 정확히 1명이면 `individual`
