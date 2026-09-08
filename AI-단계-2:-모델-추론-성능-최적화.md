@@ -118,10 +118,13 @@ VLM(`photomissions/verify`)도 동일 provider 계열 사용한다.
 | 출력 형식 강제 | decode | 생성 토큰 수 최소화 |
 
 **trips/place-selection, trips/course-recommendation**
-- 후보 장소 캐싱(지역+카테고리): 외부 API 응답 지연 대응
-- 후보군 사전 필터링(카테고리 상위 N개): 프롬프트 길이 축소
-- 구조화 출력: LangChain/LangGraph `with_structured_output` 사용, 필요 시 GBNF로 전환
-- Few-shot 예시 추가: 구조화 출력 1차 성공률 개선
+
+| 기법 | 내용 |
+|---|---|
+| 후보 장소 캐싱 (지역+카테고리) | 외부 API 응답 지연 대응 |
+| 후보군 사전 필터링 (카테고리 상위 N개) | 프롬프트 길이 축소 |
+| 구조화 출력 | LangChain/LangGraph `with_structured_output` 사용, 필요 시 GBNF로 전환 |
+| Few-shot 예시 추가 | 구조화 출력 1차 성공률 개선 |
 
 ---
 
