@@ -356,9 +356,9 @@ class TypeJudgeOutput(BaseModel):
 ```python
 class MissionGenInput(BaseModel):
     id: str
-    displayName: DisplayName
+    displayName: dict
     scope: Literal["group", "individual"]
-    matched_preferences: list[T_Preference]  # 빈 배열 허용
+    matched_preferences: list[str]  # 빈 배열 허용
 ```
 
 - 필드명은 1단계 요청(`MissionPlace`)과 같다. 엔드포인트가 받은 값을 이름 변환 없이 그대로 이 단계로 넘긴다.
