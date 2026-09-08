@@ -26,6 +26,7 @@
 |---|---|
 | `POST /trips/place-selection` | 그룹 멤버들의 취향 데이터를 받아, AI가 장소를 추천하고 최적 동선을 생성해 반환. 핵심 엔드포인트 |
 | `POST /trips/course-recommendation` | 취향 우선 코스, 외부요인 우선 코스를 AI로 생성 |
+| `POST /trips/precheck` | 출발 전날 외부 요인의 이상 유무 판정 (날씨 API 등 활용) |
 | `POST /photomissions/generate` | 확정된 동선과 그룹 취향을 바탕으로 포토미션 목록 생성 |
 | `POST /photomissions/{mission_id}/verify` | 제출된 사진을 Vision 기반으로 판정(성공/재시도유도/실패) |
 
@@ -198,6 +199,75 @@ class GenerateResponse(BaseModel):
 - (참고) 장소 영업시간 데이터의 `confidence`는 AI 서버 내부에서 하드/소프트 제약 판단에만 쓰고, 이 응답엔 노출하지 않는다.
 - `preference_scores`: 멤버별 취향 반영률. 그룹 내 편차를 감지하고, 이후 `/regenerate` 호출이나 동선 투표 동률 발생 시 판단 근거로 재사용된다.
 - `meta`: 처리 과정 정보(모델·프롬프트 버전·소요시간·검증 통과 여부·재시도 횟수). 2단계(추론 성능 최적화) 과제에서 프롬프트 버전별 성능을 비교할 때 이 필드를 근거로 쓴다. `ttft_ms`/`decode_ms`/`output_tokens`/`cache_hit_count`는 2단계에서 계획한 TTFT/decode 분해와 ms/token 계산, 캐시 히트율 측정을 실제로 이 응답에서 가져다 쓸 수 있게 하는 필드다  (`generation_time_ms` 하나로는 그 분석이 안 된다.)
+
+### 입력 (`POST /trips/course-recommendation`)
+
+```json
+```
+
+```python
+```
+
+- (ooo/ooo)
+
+### 출력 (`POST /trips/course-recommendation`)
+
+```json
+```
+
+```python
+```
+
+- (ooo/ooo)
+
+### 입력 (`POST /trips/precheck`)
+
+```json
+{
+  "trip_id": "trip_20260826_001",
+  "region": "경주",
+  "today": "2026-08-25",
+  "place_ids": ["kko_38211", "kko_90142", "kko_60193"]
+}
+```
+
+```python
+class PrecheckInput(BaseModel):
+    trip_id: str
+    region: str
+    today: str  # YYYY-MM-DD, Spring이 관찰한 원본 현재 날짜
+    place_ids: list[str]
+```
+
+- `today`: Spring이 자체 시계(Asia/Seoul 기준, 표279 정책)로 판단한 오늘 날짜. 가공 없이 그대로 전달. AI 서버는 `today + 1일`을 D-day(출발일)로 간주해 판정 대상 날씨를 계산함.
+- `place_ids`: 현재 확정된 동선에 포함된 장소 ID 목록, 날씨 캐시(지역+시간대) 조회 시, 이 장소들이 실외/실내인지 등 판정 대상 범위를 좁히는데 사용
+
+### 출력 (`POST /trips/precheck`)
+
+```json
+{
+  "has_issue": true,
+  "affected_place_ids": ["kko_38211"],
+  "reasons": ["weather_risk", "closure_risk"]
+}
+```
+
+```python
+class PrecheckReason(str, Enum):
+    WEATHER_RISK = "weather_risk" # 이상 날씨
+    CLOSURE_RISK = "closure_risk" # 정기 휴무/임시휴업 등 운영 중단
+    CONGESTION_RISK = "congestion_risk" # TODO: 혼잡도 예측
+
+class PrecheckOutput(BaseModel):
+    has_issue: bool
+    affected_place_ids: list[str]
+    reasons: list[PrecheckReason]
+```
+
+- `has_issue`: 문제 여부. false면 affected_place_ids, reasons 모두 빈 배열
+- `affected_place_ids`: 문제로 판정된 장소만 나열(전체 동선이 아님). 이 단계에서 대체 장소는 계산하지 않음
+- `reasons`: 문제로 판정된 원인 전체를 나열(하나의 장소가 여러 사유에 동시 해당될 수 있음). has_issue가 false면 빈 배열
+
 
 ### 입력 (`POST /photomissions/generate`)
 
