@@ -340,10 +340,6 @@ class PrecheckResponse(BaseModel):
 ```json
 {
   "itinerary_id": "it_20260826_001",
-  "members": [
-    { "user_id": "u_daniel", "nickname": "Daniel" },
-    { "user_id": "u_jiyoung", "nickname": "지영" }
-  ],
   "places": [
     {
       "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
@@ -371,19 +367,13 @@ class MissionPlace(BaseModel):
     matched_preferences: list[EPreference]  # 빈 배열 허용
 
 
-class MissionMember(BaseModel):
-    user_id: str
-    nickname: str
-
-
 class PhotoMissionGenerateRequest(BaseModel):
     itinerary_id: str
-    members: list[MissionMember] = Field(min_length=1)
     places: list[MissionPlace] = Field(min_length=1)
 ```
 
-- `members`/`places`가 필요한 이유: 엔드포인트 설명("확정된 동선과 **그룹 취향**을 바탕으로 미션 생성")대로면 그룹 취향 정보가 있어야 하는데, `itinerary_id` 하나만으로는 AI 서버가 그걸 알 방법이 없다. 대신 `place-selection` 응답에 이미 나왔던 `selected_for`/`matched_preferences`를 백엔드가 그대로 다시 넣어준다. 설문 원본(`survey_result`)을 다시 보낼 필요 없이, 이미 계산해둔 결과를 재사용하는 것이다.
-- `nickname`은 여기서 개인화된 미션 문구를 직접 생성하기 때문에 필요하다(`place-selection`과 달리 이 엔드포인트는 완성된 문장을 반환한다).
+- `places`가 필요한 이유: 엔드포인트 설명("확정된 동선과 **그룹 취향**을 바탕으로 미션 생성")대로면 그룹 취향 정보가 있어야 하는데, `itinerary_id` 하나만으로는 AI 서버가 그걸 알 방법이 없다. 대신 `place-selection` 응답에 이미 나왔던 `selected_for`/`matched_preferences`를 백엔드가 그대로 다시 넣어준다. 설문 원본(`survey_result`)을 다시 보낼 필요 없이, 이미 계산해둔 결과를 재사용하는 것이다.
+- 멤버 정보(닉네임 등)는 받지 않는다. 미션 문구가 사람 이름을 담지 않는 담백한 형태이고, `scope` 판정도 `places[].selected_for`의 인원 수만으로 이뤄져 쓸 곳이 없기 때문이다. `individual` 미션의 담당자는 백엔드가 자신이 보낸 `selected_for`로 알 수 있다.
 - `place_id`/`name`만 받고 좌표·types 같은 나머지 필드는 안 받는다. 미션 생성엔 "이 장소에서 누구 취향이 반영됐는지"만 필요하기 때문이다.
 - 필드명이 `place-selection` 응답과 다른 점(`id` → `place_id`, `displayName.text` → `name`)은 의도적이다. 이 엔드포인트는 Google Places 원본 형태를 유지할 이유가 없어, 필요한 값만 평평한 형태로 받는다. 변환은 백엔드가 한다.
 
