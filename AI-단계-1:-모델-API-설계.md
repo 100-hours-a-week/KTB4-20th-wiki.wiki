@@ -369,7 +369,7 @@ class MissionPlace(BaseModel):
     id: str                                 # place-selection 응답의 Place.id 그대로
     displayName: DisplayName                # place-selection 응답의 Place.displayName 그대로
     selected_for: list[str]                 # 빈 배열 허용
-    matched_preferences: list[EPreference]  # 빈 배열 허용
+    matched_preferences: list[T_Preference]  # 빈 배열 허용
 
 
 class PhotoMissionGenerateRequest(BaseModel):
