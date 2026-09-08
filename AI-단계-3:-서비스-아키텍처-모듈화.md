@@ -550,10 +550,10 @@ Spring과 AI 서버는 HTTP REST API로 통신하며, 내부 서비스 간 호�
   ],
   "places": [
     {
-      "place_id": "kko_90142",
+      "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
       "name": "황리단길",
       "selected_for": ["u_jiyoung"],
-      "matched_preferences": ["문화_역사"]
+      "matched_preferences": ["HISTORY_CULTURE"]
     }
   ]
 }
@@ -568,9 +568,10 @@ Spring과 AI 서버는 HTTP REST API로 통신하며, 내부 서비스 간 호�
 ```json
 {
   "image_url": "...",
-  "place_id": "kko_60193",
+  "place_id": "ChIJt3t3t3t3t3tRZ3333333333",
   "place_name": "첨성대",
-  "place_coordinates": { "lat": 35.8347, "lng": 129.2192 }
+  "place_coordinates": { "lat": 35.8347, "lng": 129.2192 },
+  "mission_description": "첨성대 배경으로 단체 사진 찍기"
 }
 ```
 
