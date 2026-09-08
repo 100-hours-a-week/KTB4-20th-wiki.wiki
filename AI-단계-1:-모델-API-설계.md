@@ -200,25 +200,66 @@ class GenerateResponse(BaseModel):
 - `preference_scores`: 멤버별 취향 반영률. 그룹 내 편차를 감지하고, 이후 `/regenerate` 호출이나 동선 투표 동률 발생 시 판단 근거로 재사용된다.
 - `meta`: 처리 과정 정보(모델·프롬프트 버전·소요시간·검증 통과 여부·재시도 횟수). 2단계(추론 성능 최적화) 과제에서 프롬프트 버전별 성능을 비교할 때 이 필드를 근거로 쓴다. `ttft_ms`/`decode_ms`/`output_tokens`/`cache_hit_count`는 2단계에서 계획한 TTFT/decode 분해와 ms/token 계산, 캐시 히트율 측정을 실제로 이 응답에서 가져다 쓸 수 있게 하는 필드다  (`generation_time_ms` 하나로는 그 분석이 안 된다.)
 
-### 입력 (`POST /trips/course-recommendation`)
+### 출력 `POST /trips/course-recommendation`
 
 ```json
+{
+  "status_data": "OK",
+  "data": {
+    "courses": [
+      {
+        "course_type": "preference",
+        "places": [
+          {
+            "id": "ChIJ...",
+            "displayName": { "text": "황남 옥수수빵", "languageCode": "ko" },
+            "location": { "latitude": 35.8352, "longitude": 129.2103 },
+            "types": ["bakery"],
+            "selected_for": ["u_daniel"],
+            "matched_preferences": ["FOOD"]
+          }
+        ]
+      },
+      {
+        "course_type": "external",
+        "places": [
+          {
+            "id": "ChIJ...",
+            "displayName": { "text": "첨성대", "languageCode": "ko" },
+            "location": { "latitude": 35.8347, "longitude": 129.2192 },
+            "types": ["tourist_attraction"],
+            "selected_for": [],
+            "matched_preferences": []
+          }
+        ]
+      }
+    ]
+  }
+}
 ```
 
 ```python
+class E_CourseType(str, Enum):
+    PREFERENCE = "preference"
+    EXTERNAL = "external"
+
+
+class Course(BaseModel):
+    course_type: E_CourseType
+    places: list[Place]
+
+
+class CourseRecommendationData(BaseModel):
+    courses: list[Course]
+
+
+class CourseRecommendationResponse(BaseModel):
+    status_data: ResponseStatus
+    data: CourseRecommendationData
 ```
 
-- (ooo/ooo)
-
-### 출력 (`POST /trips/course-recommendation`)
-
-```json
-```
-
-```python
-```
-
-- (ooo/ooo)
+- `courses`: 취향우선(`preference`)과 외부요인우선(`external`) 두 코스가 배열로 함께 반환된다. 최단거리 코스(1안)는 Spring이 별도로 계산하므로 이 응답에 포함되지 않는다.
+- `course_type`: 어느 기준으로 생성된 코스인지 식별하는 값이다. 프론트는 경로 추천 페이지의 카드 중 이 값을 기준으로 취향우선/외부요인 카드를 매핑한다.
 
 ### 입력 (`POST /trips/precheck`)
 
