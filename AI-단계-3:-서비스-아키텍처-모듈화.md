@@ -329,7 +329,7 @@ class TypeJudgeInput(BaseModel):
 
 입력 예시
 ```json
-{ "place_id": "kko_90142", "selected_for": ["u_jiyoung"] }
+{ "place_id": "ChIJq6q6q6q6q6qRZ0000000000", "selected_for": ["u_jiyoung"] }
 ```
 
 출력 스키마
@@ -341,7 +341,7 @@ class TypeJudgeOutput(BaseModel):
 
 출력 예시
 ```json
-{ "place_id": "kko_90142", "scope": "individual" }
+{ "place_id": "ChIJq6q6q6q6q6qRZ0000000000", "scope": "individual" }
 ```
 
 판정 규칙: `selected_for`가 비어있거나 2인 이상이면 `group`, 정확히 1명이면 `individual`
@@ -352,17 +352,28 @@ class TypeJudgeOutput(BaseModel):
 
 담당 기능: 확정된 장소·유형 정보를 받아, 해당 장소·유형에 어울리는 미션 문구를 생성한다.
 
+**선정 근거는 문구에 넣지 않는다.** 미션 문구는 "황리단길 한옥 골목 사진 찍기"처럼 무엇을 하는지만 적고, "그룹 취향 '역사·유적'에서 만들어졌어요" 같은 선정 근거는 화면에서 별도 요소로 표시한다. 그 근거 문구는 `matched_preferences` 값을 프론트엔드가 한글 라벨로 변환해 조립한다. `place-selection`에서 추천 근거 문장을 AI가 만들지 않기로 한 것과 같은 기준이다(1단계 "정적 데이터 vs 동적 데이터" 참고).
+
 입력 스키마
 ```python
 class MissionGenInput(BaseModel):
     place_id: str
     place_name: str
     scope: Literal["group", "individual"]
+    matched_preferences: list[EPreference]  # 빈 배열 허용
 ```
+
+- `matched_preferences`: 어떤 취향으로 선정된 장소인지 미션의 소재를 정하는 데 쓴다(`FOOD`면 음식 사진, `HISTORY_CULTURE`면 건축물·유적 사진 등). 빈 배열이면 장소 자체를 소재로 한 일반 미션을 만든다.
+- `scope`: `group`이면 여럿이 함께 수행하는 형태로, `individual`이면 혼자 수행하는 형태로 문구를 만든다.
 
 입력 예시
 ```json
-{ "place_id": "kko_90142", "place_name": "황리단길", "scope": "individual" }
+{
+  "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
+  "place_name": "황리단길",
+  "scope": "individual",
+  "matched_preferences": ["HISTORY_CULTURE"]
+}
 ```
 
 출력 스키마
@@ -376,7 +387,7 @@ class Mission(BaseModel):
 
 출력 예시
 ```json
-{ "mission_id": "ms_002", "place_id": "kko_90142", "description": "지역 대표 음식 촬영하기", "scope": "individual" }
+{ "mission_id": "ms_002", "place_id": "ChIJq6q6q6q6q6qRZ0000000000", "description": "황리단길 한옥 골목 사진 찍기", "scope": "individual" }
 ```
 
 다음 모듈과의 연결: 이 출력이 `photomissions/generate` 엔드포인트 최종 응답(`missions[]`)이 됨
@@ -389,7 +400,9 @@ class Mission(BaseModel):
 
 **처리 단계 ① 장소/EXIF 사전 확인**
 
-담당 기능: 업로드된 사진의 EXIF GPS 메타데이터를 확인해, 좌표가 있으면 목표 장소와의 거리 비교만으로 장소 인식을 완료한다. VLM 호출 여부를 이 단계에서 결정한다.
+담당 기능: 업로드된 사진의 EXIF GPS 메타데이터를 확인해, 목표 장소와 **명백히 불일치하는 경우에만** VLM 호출 없이 조기 반려한다. 좌표가 일치하거나 EXIF가 없으면 ②로 넘긴다.
+
+GPS를 성공 판정에 쓰지 않는 이유: 위치가 맞아도 사진이 미션을 수행했는지는 알 수 없기 때문이다(첨성대 앞에서 찍었지만 미션과 무관한 사진일 수 있음). GPS는 명백한 오답을 걸러 VLM 호출을 아끼는 용도이고, 성공 판정은 ②의 VLM이 담당한다.
 
 입력 스키마
 ```python
@@ -408,20 +421,30 @@ class ExifCheckInput(BaseModel):
 ```python
 class ExifCheckOutput(BaseModel):
     gps_found: bool
-    location_matched: bool | None
+    location_matched: bool | None  # EXIF 없으면 None, 명백히 불일치하면 False
     needs_vlm: bool
 ```
 
 출력 예시
 ```json
-{ "gps_found": true, "location_matched": true, "needs_vlm": false }
+{ "gps_found": true, "location_matched": true, "needs_vlm": true }
 ```
 
-다음 단계와의 연결: `needs_vlm`이 true인 경우에만 ②(VLM)가 호출됨. false면 `location_matched` 값이 바로 등급 변환 규칙으로 전달됨
+판정 규칙
+
+| EXIF GPS | 목표 좌표와의 거리 | `needs_vlm` | 처리 |
+|---|---|---|---|
+| 없음 | - | `true` | ②로 넘김(폴백) |
+| 있음 | 일치 | `true` | ②로 넘김 — 위치는 맞아도 사진 내용 확인 필요 |
+| 있음 | 명백히 불일치 | `false` | 조기 반려(`fail`), VLM 호출 생략 |
+
+> "명백히 불일치"의 기준 거리는 2단계 평가셋으로 확정한다. EXIF는 자주 없다는 점(메신저 전달 시 삭제, 위치 권한 거부, 스크린샷)을 전제로, 조기 반려는 어디까지나 보조 수단이다.
+
+다음 단계와의 연결: `needs_vlm`이 `true`면 ②(VLM)가 호출된다. `false`는 GPS가 명백히 불일치한 경우뿐이며, 이때만 VLM 없이 `fail`로 확정된다.
 
 **처리 단계 ② 사진 판정 (VLM) + 등급 변환**
 
-담당 기능: EXIF로 판정이 안 된 경우, VLM이 이미지와 미션 설명을 함께 보고 장소 일치도·미션 수행 여부를 연속 점수(match_score)로 산출한다. 이 점수를 결정론적 임계치 규칙으로 success/retry/fail 등급으로 변환한다.
+담당 기능: VLM이 이미지와 미션 설명을 함께 보고 장소 일치도·미션 수행 여부를 연속 점수(match_score)로 산출한다. 이 점수를 결정론적 임계치 규칙으로 success/retry/fail 등급으로 변환한다.
 
 입력 스키마
 ```python
@@ -431,17 +454,24 @@ class VerifyInput(BaseModel):
     target_place_name: str
 ```
 
+- `mission_description`: VLM이 "미션대로 찍었는지"를 판정하려면 미션 내용을 알아야 한다. AI 서버는 DB를 갖지 않으므로 `mission_id`만으로는 조회할 수 없어, 백엔드가 요청에 실어 보낸다(1단계 `VerifyRequest`에도 같은 필드가 있다).
+
 입력 예시
 ```json
-{ "image_url": "https://cdn.../xyz.jpg", "mission_description": "지역 대표 음식 촬영하기", "target_place_name": "황남 옥수수빵" }
+{ "image_url": "https://cdn.../xyz.jpg", "mission_description": "첨성대 배경으로 단체 사진 찍기", "target_place_name": "첨성대" }
 ```
 
 출력 스키마
 ```python
+class Landmark(BaseModel):
+    name: str
+    fact: str
+
+
 class VerifyOutput(BaseModel):
     match_score: float
     result: Literal["success", "retry", "fail"]
-    landmark: dict | None
+    landmark: Landmark | None
     message: str
 ```
 
@@ -450,7 +480,7 @@ class VerifyOutput(BaseModel):
 { "match_score": 0.92, "result": "success", "landmark": { "name": "첨성대", "fact": "신라시대 천문관측대" }, "message": "사진에서 유적지가 확인됐어요" }
 ```
 
-등급 변환 규칙: `match_score >= 0.8`이면 success, `0.5~0.8`이면 retry, `0.5 미만`이면 fail
+등급 변환 규칙: `match_score`를 구간에 따라 success / retry / fail로 매핑한다. 이분법(성공/실패)이 아니라 애매한 신뢰도 구간을 `retry`로 따로 두어, 사용자가 왜 실패했는지 납득할 수 있게 한다. 구체적 임계값은 실측 전이므로 정하지 않고, 2단계에서 평가셋으로 확정한다(1·2단계 문서와 동일한 기준).
 
 다음 모듈과의 연결: 이 출력이 `photomissions/{mission_id}/verify` 엔드포인트 최종 응답이 됨
 
