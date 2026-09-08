@@ -208,6 +208,20 @@ class GenerateResponse(BaseModel):
   "data": {
     "courses": [
       {
+        "course_type": "shortest",
+        "places": [
+          {
+            "id": "ChIJ...",
+            "displayName": { "text": "황남 옥수수빵", "languageCode": "ko" },
+            "location": { "latitude": 35.8352, "longitude": 129.2103 },
+            "types": ["bakery"],
+            "selected_for": ["u_daniel"],
+            "matched_preferences": ["FOOD"]
+          },
+          // ...
+        ]
+      }
+      {
         "course_type": "preference",
         "places": [
           {
