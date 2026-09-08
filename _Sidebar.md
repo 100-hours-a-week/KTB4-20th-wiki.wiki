@@ -5,6 +5,7 @@
 - [[백엔드 위키|Backend-Wiki]]
 - [[AI 위키|AI-Wiki]]
 
+### 🤖 AI
 ### 클라우드
  
 - [[1단계: EC2 Docker Compose 초기 배포 설계|Cloud-Wiki]]
