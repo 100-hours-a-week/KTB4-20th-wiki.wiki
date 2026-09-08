@@ -550,8 +550,8 @@ Spring과 AI 서버는 HTTP REST API로 통신하며, 내부 서비스 간 호�
   "itinerary_id": "it_20260826_001",
   "places": [
     {
-      "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
-      "name": "황리단길",
+      "id": "ChIJq6q6q6q6q6qRZ0000000000",
+      "displayName": { "text": "황리단길", "languageCode": "ko" },
       "selected_for": ["u_jiyoung"],
       "matched_preferences": ["HISTORY_CULTURE"]
     }
