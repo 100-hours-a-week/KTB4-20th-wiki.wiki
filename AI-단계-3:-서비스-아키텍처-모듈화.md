@@ -355,20 +355,22 @@ class TypeJudgeOutput(BaseModel):
 입력 스키마
 ```python
 class MissionGenInput(BaseModel):
-    place_id: str
-    place_name: str
+    id: str
+    displayName: DisplayName
     scope: Literal["group", "individual"]
     matched_preferences: list[EPreference]  # 빈 배열 허용
 ```
 
+- 필드명은 1단계 요청(`MissionPlace`)과 같다. 엔드포인트가 받은 값을 이름 변환 없이 그대로 이 단계로 넘긴다.
+- `displayName`: 문구에는 `displayName.text`만 쓴다. 객체 형태를 유지하는 것은 `place-selection` 응답 원본을 그대로 전달한다는 원칙에 따른 것이다.
 - `matched_preferences`: 어떤 취향으로 선정된 장소인지 미션의 소재를 정하는 데 쓴다(`FOOD`면 음식 사진, `HISTORY_CULTURE`면 건축물·유적 사진 등). 빈 배열이면 장소 자체를 소재로 한 일반 미션을 만든다.
 - `scope`: `group`이면 여럿이 함께 수행하는 형태로, `individual`이면 혼자 수행하는 형태로 문구를 만든다.
 
 입력 예시
 ```json
 {
-  "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
-  "place_name": "황리단길",
+  "id": "ChIJq6q6q6q6q6qRZ0000000000",
+  "displayName": { "text": "황리단길", "languageCode": "ko" },
   "scope": "individual",
   "matched_preferences": ["HISTORY_CULTURE"]
 }
@@ -387,6 +389,8 @@ class Mission(BaseModel):
 ```json
 { "mission_id": "ms_002", "place_id": "ChIJq6q6q6q6q6qRZ0000000000", "description": "황리단길 한옥 골목 사진 찍기", "scope": "individual" }
 ```
+
+- 출력에서만 `place_id`로 이름이 바뀐다. `mission_id`와 나란히 놓이는 자리라 그냥 `id`면 어느 쪽 id인지 알 수 없기 때문이다.
 
 다음 모듈과의 연결: 이 출력이 `photomissions/generate` 엔드포인트 최종 응답(`missions[]`)이 됨
 
