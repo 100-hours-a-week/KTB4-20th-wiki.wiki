@@ -342,14 +342,14 @@ class PrecheckResponse(BaseModel):
   "itinerary_id": "it_20260826_001",
   "places": [
     {
-      "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
-      "name": "황리단길",
+      "id": "ChIJq6q6q6q6q6qRZ0000000000",
+      "displayName": { "text": "황리단길", "languageCode": "ko" },
       "selected_for": ["u_jiyoung"],
       "matched_preferences": ["HISTORY_CULTURE"]
     },
     {
-      "place_id": "ChIJw7w7w7w7w7wRZ1111111111",
-      "name": "황남 옥수수빵",
+      "id": "ChIJw7w7w7w7w7wRZ1111111111",
+      "displayName": { "text": "황남 옥수수빵", "languageCode": "ko" },
       "selected_for": ["u_daniel"],
       "matched_preferences": ["FOOD"]
     }
@@ -360,9 +360,14 @@ class PrecheckResponse(BaseModel):
 **타입 정의**
 
 ```python
+class DisplayName(BaseModel):
+    text: str
+    languageCode: str
+
+
 class MissionPlace(BaseModel):
-    place_id: str                           # place-selection 응답의 Place.id
-    name: str                               # place-selection 응답의 Place.displayName.text
+    id: str                                 # place-selection 응답의 Place.id 그대로
+    displayName: DisplayName                # place-selection 응답의 Place.displayName 그대로
     selected_for: list[str]                 # 빈 배열 허용
     matched_preferences: list[EPreference]  # 빈 배열 허용
 
@@ -374,8 +379,8 @@ class PhotoMissionGenerateRequest(BaseModel):
 
 - `places`가 필요한 이유: 엔드포인트 설명("확정된 동선과 **그룹 취향**을 바탕으로 미션 생성")대로면 그룹 취향 정보가 있어야 하는데, `itinerary_id` 하나만으로는 AI 서버가 그걸 알 방법이 없다. 대신 `place-selection` 응답에 이미 나왔던 `selected_for`/`matched_preferences`를 백엔드가 그대로 다시 넣어준다. 설문 원본(`survey_result`)을 다시 보낼 필요 없이, 이미 계산해둔 결과를 재사용하는 것이다.
 - 멤버 정보(닉네임 등)는 받지 않는다. 미션 문구가 사람 이름을 담지 않는 담백한 형태이고, `scope` 판정도 `places[].selected_for`의 인원 수만으로 이뤄져 쓸 곳이 없기 때문이다. `individual` 미션의 담당자는 백엔드가 자신이 보낸 `selected_for`로 알 수 있다.
-- `place_id`/`name`만 받고 좌표·types 같은 나머지 필드는 안 받는다. 미션 생성엔 "이 장소에서 누구 취향이 반영됐는지"만 필요하기 때문이다.
-- 필드명이 `place-selection` 응답과 다른 점(`id` → `place_id`, `displayName.text` → `name`)은 의도적이다. 이 엔드포인트는 Google Places 원본 형태를 유지할 이유가 없어, 필요한 값만 평평한 형태로 받는다. 변환은 백엔드가 한다.
+- `id`/`displayName`과 취향 정보만 받고 좌표·`types` 같은 나머지 필드는 안 받는다. 미션 생성엔 "어느 장소에서 누구의 어떤 취향이 반영됐는지"만 필요하기 때문이다.
+- 필드명과 구조는 `place-selection` 응답을 그대로 쓴다.
 
 ### 출력 (`POST /photomissions/generate`)
 
