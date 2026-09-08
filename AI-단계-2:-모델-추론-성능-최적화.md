@@ -130,14 +130,20 @@ VLM(`photomissions/verify`)도 동일 provider 계열 사용한다.
 
 **photomissions/verify**
 
-| 시나리오 | 항목 | 최적화 전 | 최적화 후 | 개선율 |
-|---|---|---|---|---|
-| 평시 | 평균 latency | TBD | TBD | TBD |
-| 평시 | p95 latency | TBD | TBD | TBD |
-| 성수기 | throughput | TBD | TBD | TBD |
-| 성수기 | 평균 latency | TBD | TBD | TBD |
+축을 **최적화(전/후)** 와 **모델(프론티어/자체)** 두 방향으로 나눠서 본다. 
+이유: 섞으면 수치가 나빠졌을 때 "자체 모델이 느린 것"인지 "최적화가 덜 된 것"인지 구분할 수 없기 때문이다. (마지막 열: 자체 모델의 따라잡기 지표)
 
-참고: EXIF 있음/없음 케이스도 별도로 나눠서 측정(1차 필터 효과 검증용)
+| 시나리오 | 항목 | 프론티어 (최적화 전) | 프론티어 (최적화 후) | 자체 VLM | 프론티어 대비 |
+|---|---|---|---|---|---|
+| 평시 | 평균 latency | TBD | TBD | TBD | TBD |
+| 평시 | p95 latency | TBD | TBD | TBD | TBD |
+| 성수기 | throughput | TBD | TBD | TBD | 자체는 VRAM이 상한 |
+| 성수기 | 평균 latency | TBD | TBD | TBD | TBD |
+| — | 랜드마크 인식 정확도 (평가셋 기준) | TBD | TBD | TBD | TBD |
+| — | 다운로드+인코딩 구간 소요 시간 | TBD | TBD | - | 리사이즈 효과 확인용 |
+| — | GPS로 조기 반려된 요청 비중 | - | TBD | TBD | EXIF 필터 효과 확인용 |
+
+참고: EXIF 있음/없음, 원본/리사이즈 케이스를 각각 나눠서 측정한다(1차 필터·리사이즈 효과 검증용).
 
 **trips/place-selection, trips/course-recommendation**
 
