@@ -334,6 +334,8 @@ class PrecheckResponse(BaseModel):
 
 ### 입력 (`POST /photomissions/generate`)
 
+**요청 예시**
+
 ```json
 {
   "itinerary_id": "it_20260826_001",
@@ -343,31 +345,35 @@ class PrecheckResponse(BaseModel):
   ],
   "places": [
     {
-      "place_id": "kko_90142",
+      "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
       "name": "황리단길",
       "selected_for": ["u_jiyoung"],
-      "matched_preferences": ["문화_역사"]
+      "matched_preferences": ["HISTORY_CULTURE"]
     },
     {
-      "place_id": "kko_71029",
+      "place_id": "ChIJw7w7w7w7w7wRZ1111111111",
       "name": "황남 옥수수빵",
       "selected_for": ["u_daniel"],
-      "matched_preferences": ["미식"]
+      "matched_preferences": ["FOOD"]
     }
   ]
 }
 ```
 
+**타입 정의**
+
 ```python
 class MissionPlace(BaseModel):
-    place_id: str
-    name: str
-    selected_for: list[str]        # 필수 필드, 빈 리스트[] 가능
-    matched_preferences: list[str] # 필수 필드, 빈 리스트[] 가능
+    place_id: str                           # place-selection 응답의 Place.id
+    name: str                               # place-selection 응답의 Place.displayName.text
+    selected_for: list[str]                 # 빈 배열 허용
+    matched_preferences: list[EPreference]  # 빈 배열 허용
+
 
 class MissionMember(BaseModel):
     user_id: str
     nickname: str
+
 
 class PhotoMissionGenerateRequest(BaseModel):
     itinerary_id: str
@@ -375,32 +381,35 @@ class PhotoMissionGenerateRequest(BaseModel):
     places: list[MissionPlace] = Field(min_length=1)
 ```
 
-- `members`/`places`가 필요한 이유: 엔드포인트 설명("확정된 동선과 **그룹 취향**을 바탕으로 미션 생성")대로면 그룹 취향 정보가 있어야 하는데, `itinerary_id` 하나만으로는 AI 서버가 그걸 알 방법이 없다. 대신 `/itineraries/generate` 응답에 이미 나왔던 `selected_for`/`matched_preferences`를 백엔드가 그대로 다시 넣어준다
-  - 설문 원본(`survey_result`)을 다시 보낼 필요 없이, 이미 계산해둔 결과를 재사용하는 것이다.
-- `nickname`은 `/itineraries/generate`와 같은 이유(개인화 문구 생성)로 예외적으로 포함한다.
-- `place_id`/`name`만 받고 카테고리·거리 같은 나머지 필드는 안 받는다.
-  - 미션 생성엔 "이 장소에서 누구 취향이 반영됐는지"만 필요하고, 그 외 필드는 이 계산에 안 쓰이는 정적 정보이기 때문이다.
+- `members`/`places`가 필요한 이유: 엔드포인트 설명("확정된 동선과 **그룹 취향**을 바탕으로 미션 생성")대로면 그룹 취향 정보가 있어야 하는데, `itinerary_id` 하나만으로는 AI 서버가 그걸 알 방법이 없다. 대신 `place-selection` 응답에 이미 나왔던 `selected_for`/`matched_preferences`를 백엔드가 그대로 다시 넣어준다. 설문 원본(`survey_result`)을 다시 보낼 필요 없이, 이미 계산해둔 결과를 재사용하는 것이다.
+- `nickname`은 여기서 개인화된 미션 문구를 직접 생성하기 때문에 필요하다(`place-selection`과 달리 이 엔드포인트는 완성된 문장을 반환한다).
+- `place_id`/`name`만 받고 좌표·types 같은 나머지 필드는 안 받는다. 미션 생성엔 "이 장소에서 누구 취향이 반영됐는지"만 필요하기 때문이다.
+- 필드명이 `place-selection` 응답과 다른 점(`id` → `place_id`, `displayName.text` → `name`)은 의도적이다. 이 엔드포인트는 Google Places 원본 형태를 유지할 이유가 없어, 필요한 값만 평평한 형태로 받는다. 변환은 백엔드가 한다.
 
 ### 출력 (`POST /photomissions/generate`)
+
+**응답 예시 (HTTP 200)**
 
 ```json
 {
   "missions": [
     {
       "mission_id": "ms_001",
-      "place_id": "kko_90142",
+      "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
       "description": "지영님이 좋아하는 문화·역사 감성 살려 인증샷 찍기",
       "scope": "individual"
     },
     {
       "mission_id": "ms_002",
-      "place_id": "kko_71029",
+      "place_id": "ChIJw7w7w7w7w7wRZ1111111111",
       "description": "다 같이 옥수수빵 들고 그룹 사진 찍기",
       "scope": "group"
     }
   ]
 }
 ```
+
+**타입 정의**
 
 ```python
 class Mission(BaseModel):
@@ -409,29 +418,35 @@ class Mission(BaseModel):
     description: str
     scope: Literal["group", "individual"]
 
+
 class PhotoMissionGenerateResponse(BaseModel):
     missions: list[Mission]
 ```
 
 - `scope`가 `group`이면 멤버 1명만 완료해도 전체 완료 처리, `individual`이면 각자 완료해야 한다.
-- `description`엔 의도적으로 인원수를 넣지 않는다. 등록 인원과 실제 참여 인원이 다를 수 있기 때문이다. (예: 일정 겹침으로 일부만 참여)
+- `description`엔 의도적으로 인원수를 넣지 않는다. 등록 인원과 실제 참여 인원이 다를 수 있기 때문이다(예: 일정 겹침으로 일부만 참여).
 - `description`은 입력의 `selected_for`/`matched_preferences`를 반영해 개인화된 문구로 생성된다.
 
 ### 입력 (`POST /photomissions/{mission_id}/verify`)
 
+**요청 예시**
+
 ```json
 {
   "image_url": "https://cdn.planit.internal/uploads/xyz.jpg",
-  "place_id": "kko_60193",
+  "place_id": "ChIJt3t3t3t3t3tRZ3333333333",
   "place_name": "첨성대",
   "place_coordinates": { "lat": 35.8347, "lng": 129.2192 }
 }
 ```
 
+**타입 정의**
+
 ```python
 class Coordinates(BaseModel):
     lat: float
     lng: float
+
 
 class VerifyRequest(BaseModel):
     image_url: str
@@ -445,6 +460,8 @@ class VerifyRequest(BaseModel):
 
 ### 출력 (`POST /photomissions/{mission_id}/verify`)
 
+**응답 예시 (HTTP 200)**
+
 ```json
 {
   "result": "success",
@@ -454,21 +471,24 @@ class VerifyRequest(BaseModel):
 }
 ```
 
+**타입 정의**
+
 ```python
 class Landmark(BaseModel):
     name: str
     fact: str
 
+
 class VerifyResponse(BaseModel):
     result: Literal["success", "retry", "fail"]
-    match_score: float  # 0~1
-    landmark: Landmark | None  # 랜드마크 인식 성공 시에만 채워짐
+    match_score: float          # 0~1
+    landmark: Landmark | None   # 랜드마크 인식 성공 시에만 채워짐
     message: str
 ```
 
 - `result`: `success` | `retry` | `fail` 3단계. 이분법(성공/실패)이 아니라 애매한 신뢰도 구간을 `retry`로 따로 둔다.
 - `landmark`: 랜드마크 인식에 성공했을 때만 채워지는 nullable 필드. `name`은 요청으로 받은 `place_name`을 그대로 반영하고, `fact`만 LLM이 새로 생성한다.
-- `match_score`가 애매한 구간(예: 0.5~0.8)일 때 `retry`로 분류하는 임계값은 2단계에서 평가셋으로 확정한다.
+- `match_score`가 애매한 구간일 때 `retry`로 분류하는 임계값은 2단계에서 평가셋으로 확정한다.
 
 ## ✅ 해당 API가 서비스 전체 구조에서 차지하는 역할과 연동 관계에 대한 설명
 
@@ -477,7 +497,7 @@ class VerifyResponse(BaseModel):
 ```mermaid
 graph LR
     FE[프론트엔드] -->|API 요청| BE[백엔드 서버]
-    BE -->|"내부 API 호출<br/>(POST /itineraries/generate 등)"| AI[AI 서버]
+    BE -->|"내부 API 호출<br/>(POST /trips/place-selection 등)"| AI[AI 서버]
     AI -.->|"② Phase 4 조회 - 방향 역전<br/>/internal/places/opening-hours:batchGet"| BE
     AI -->|① 후보 검색| MAP[지도·장소 API]
     AI -->|LLM 호출| LLM[LLM Provider]
@@ -485,7 +505,7 @@ graph LR
 
 백엔드는 여행방·설문 데이터를 모아 위 입력 스키마로 변환해 AI 서버를 호출하고, 응답을 그대로 저장했다가 프론트엔드에 전달한다. AI 서버는 사용자에게 직접 노출되지 않는 내부 서비스이며, 백엔드-AI 서버 간 통신은 Bearer 토큰으로 인증한다.
 
-**호출 방향이 한 곳에서 뒤집힌다.** `/itineraries/generate` 처리 중 AI 서버는 (1) 지도 API로 후보 장소를 실시간 검색한 뒤, (2) 후보들의 영업시간을 확인하려고 백엔드가 제공하는 Phase 4 조회 API(`/internal/places/opening-hours:batchGet`, 장소 영업시간 데이터 파이프라인 문서 참고)를 호출한다. 이 지점만 AI→백엔드 방향이라, 백엔드가 API를 설계할 때 "우리도 AI 서버로부터 호출을 받는 엔드포인트가 하나 있다"는 걸 알고 있어야 한다.
+**호출 방향이 한 곳에서 뒤집힌다.** `/trips/place-selection` 처리 중 AI 서버는 (1) 지도 API로 후보 장소를 실시간 검색한 뒤, (2) 후보들의 영업시간을 확인하려고 백엔드가 제공하는 Phase 4 조회 API(`/internal/places/opening-hours:batchGet`, 장소 영업시간 데이터 파이프라인 문서 참고)를 호출한다. 이 지점만 AI→백엔드 방향이라, 백엔드가 API를 설계할 때 "우리도 AI 서버로부터 호출을 받는 엔드포인트가 하나 있다"는 걸 알고 있어야 한다.
 
 ## ✅ API 호출 예시와 예시 응답 (테스트를 통해 확인한 결과)
 
