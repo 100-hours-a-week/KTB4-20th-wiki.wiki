@@ -179,12 +179,13 @@ class Place(BaseModel):
     selected_for: I_Member[] # TODO: 필수, 백엔드 "Member" 테이블 객체(Entity) 기준 타입 정의 필요, 없을 경우 빈 배열
     matched_preferences: T_Preference[] # TODO: 필수, T_Preference 타입 정의 필요, 없을 경우 빈 배열
 
-type T_Response(BaseModel):
-    status_code: 200 | 404 | 500,
-    message: "place_selection_success" | "invalid_request" | "internal_server_error"
+class E_Response(int, Enum):
+    OK = 200,
+    INVALID_INPUT = 422
+    SERVER_ERROR = 500
 
 class GenerateResponse(BaseModel):
-    status_code: T_Response.Status_Code,
+    status_code: E_Response_Status_Code,
     message: T_Response.Message,
     data: {
         request_id: str
@@ -204,7 +205,7 @@ class GenerateResponse(BaseModel):
 
 ```json
 {
-  "status_data": "OK",
+  "status_data": 200,
   "data": {
     "courses": [
       {
@@ -496,80 +497,53 @@ curl -X POST https://ai.planit.internal/itineraries/generate \
 
 ```json
 {
-  "success": true,
-  "request_id": "a3f9e21c-4b8e-4a2b-9e7a-1d6f8b2c0e91",
-  "itinerary_id": "it_20260826_001",
-  "places": [
-    {
-      "order": 1,
-      "place_id": "kko_38211",
-      "name": "경주역",
-      "category": "관광명소",
-      "distance_to_next_m": 7700,
-      "selected_for": [],
-      "matched_preferences": [],
-      "reason": null
-    },
-    {
-      "order": 2,
-      "place_id": "kko_90142",
-      "name": "황리단길",
-      "category": "관광명소",
-      "distance_to_next_m": 40,
-      "selected_for": ["u_jiyoung"],
-      "matched_preferences": ["문화_역사"],
-      "reason": "지영님의 '문화·역사' 취향이 반영됐어요"
-    },
-    {
-      "order": 3,
-      "place_id": "kko_71029",
-      "name": "황남 옥수수빵",
-      "category": "카페·디저트",
-      "distance_to_next_m": 578,
-      "selected_for": ["u_daniel"],
-      "matched_preferences": ["미식"],
-      "reason": "Daniel님의 '미식' 취향이 반영됐어요"
-    },
-    {
-      "order": 4,
-      "place_id": "kko_44810",
-      "name": "대릉원",
-      "category": "관광명소",
-      "distance_to_next_m": 356,
-      "selected_for": ["u_daniel", "u_jiyoung"],
-      "matched_preferences": ["문화_역사"],
-      "reason": "Daniel님과 지영님의 '문화·역사' 취향이 겹쳐서 골랐어요"
-    },
-    {
-      "order": 5,
-      "place_id": "kko_60193",
-      "name": "첨성대",
-      "category": "관광명소",
-      "distance_to_next_m": 0,
-      "selected_for": [],
-      "matched_preferences": [],
-      "reason": "그룹 전체가 공통으로 관심있어 한 곳이에요"
-    }
-  ],
-  "preference_scores": {
-    "u_daniel": 0.82,
-    "u_jiyoung": 0.91
-  },
-  "meta": {
-    "model": "<llm-provider-tbd>",
-    "prompt_version": "preference-synthesis-v1",
-    "generation_time_ms": 4820,
-    "ttft_ms": null,
-    "decode_ms": null,
-    "output_tokens": null,
-    "cache_hit_count": null,
-    "validation": { "schema_passed": true },
-    "retry_count": 0
+  "status_data": 200,
+  "data": {
+    "places": [
+      {
+        "id": "kko_38211",
+        "displayName": { "text": "경주역", "languageCode": "ko" },
+        "location": { "latitude": 35.8382, "longitude": 129.2039 },
+        "types": ["tourist_attraction", "point_of_interest"],
+        "selected_for": [],
+        "matched_preferences": []
+      },
+      {
+        "id": "kko_90142",
+        "displayName": { "text": "황리단길", "languageCode": "ko" },
+        "location": { "latitude": 35.8352, "longitude": 129.2258 },
+        "types": ["tourist_attraction"],
+        "selected_for": ["u_jiyoung"],
+        "matched_preferences": ["HISTORY_CULTURE"]
+      },
+      {
+        "id": "kko_71029",
+        "displayName": { "text": "황남 옥수수빵", "languageCode": "ko" },
+        "location": { "latitude": 35.8352, "longitude": 129.2103 },
+        "types": ["bakery", "cafe"],
+        "selected_for": ["u_daniel"],
+        "matched_preferences": ["FOOD"]
+      },
+      {
+        "id": "kko_44810",
+        "displayName": { "text": "대릉원", "languageCode": "ko" },
+        "location": { "latitude": 35.8347, "longitude": 129.2258 },
+        "types": ["tourist_attraction", "park"],
+        "selected_for": ["u_daniel", "u_jiyoung"],
+        "matched_preferences": ["HISTORY_CULTURE"]
+      },
+      {
+        "id": "kko_60193",
+        "displayName": { "text": "첨성대", "languageCode": "ko" },
+        "location": { "latitude": 35.8347, "longitude": 129.2192 },
+        "types": ["tourist_attraction"],
+        "selected_for": [],
+        "matched_preferences": []
+      }
+    ]
   }
 }
 ```
-
-`meta`는 응답 데이터가 아닌 처리 과정 정보다. 어떤 모델·프롬프트 버전으로 생성됐는지, 얼마나 걸렸는지, 스키마 검증을 통과했는지, 재시도가 있었는지를 담아 프롬프트 버전별 성능 비교(2단계 최적화 과제와 연결됨)에 쓴다.
 
 **에러 응답 (HTTP 422)**
 
