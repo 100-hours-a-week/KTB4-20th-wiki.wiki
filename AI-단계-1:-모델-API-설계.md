@@ -586,7 +586,7 @@ curl -X POST https://ai.planit.internal/itineraries/generate \
 curl -X POST https://ai.planit.internal/photomissions/generate \
   -H "Authorization: Bearer <internal-service-token>" \
   -H "Content-Type: application/json" \
-  -d '{ "itinerary_id": "it_20260826_001", "members": [...], "places": [...] }'
+  -d '{ "itinerary_id": "it_20260826_001", "places": [...] }'
 ```
 
 **예시 응답 (HTTP 200)**
@@ -596,14 +596,14 @@ curl -X POST https://ai.planit.internal/photomissions/generate \
   "missions": [
     {
       "mission_id": "ms_001",
-      "place_id": "kko_90142",
-      "description": "지영님이 좋아하는 문화·역사 감성 살려 인증샷 찍기",
+      "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
+      "description": "황리단길 한옥 골목 사진 찍기",
       "scope": "individual"
     },
     {
       "mission_id": "ms_002",
-      "place_id": "kko_71029",
-      "description": "다 같이 옥수수빵 들고 그룹 사진 찍기",
+      "place_id": "ChIJw7w7w7w7w7wRZ1111111111",
+      "description": "다 같이 옥수수빵 들고 사진 찍기",
       "scope": "group"
     }
   ]
@@ -616,7 +616,7 @@ curl -X POST https://ai.planit.internal/photomissions/generate \
 curl -X POST https://ai.planit.internal/photomissions/ms_001/verify \
   -H "Authorization: Bearer <internal-service-token>" \
   -H "Content-Type: application/json" \
-  -d '{ "image_url": "https://cdn.planit.internal/uploads/xyz.jpg", "place_id": "kko_60193", "place_name": "첨성대", "place_coordinates": { "lat": 35.8347, "lng": 129.2192 } }'
+  -d '{ "image_url": "https://cdn.planit.internal/uploads/xyz.jpg", "place_id": "ChIJt3t3t3t3t3tRZ3333333333", "place_name": "첨성대", "place_coordinates": { "lat": 35.8347, "lng": 129.2192 }, "mission_description": "첨성대 배경으로 단체 사진 찍기" }'
 ```
 
 **예시 응답 (HTTP 200)**
