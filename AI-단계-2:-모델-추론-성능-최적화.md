@@ -76,7 +76,7 @@ VLM(`photomissions/verify`)도 동일 provider 계열 사용한다.
 
 | 엔드포인트 | 측정 구간 |
 |---|---|
-| photomissions/verify | EXIF 확인 → 이미지 전처리(인코딩) → 모델 추론(prefill+decode) → 응답 반환 |
+| photomissions/verify | CDN 이미지 다운로드 → EXIF 확인 → 이미지 전처리(리사이즈·인코딩) → 모델 추론(prefill+decode) → 응답 반환 |
 | trips/place-selection, trips/course-recommendation | 후보 장소 조회 → 프롬프트 구성 → 모델 추론(prefill+decode) → 구조화 출력 파싱 → 응답 반환 |
 
 측정 방법은 두 엔드포인트 공통으로, 각 구간 전후에 `time.perf_counter()`를 삽입해 로그로 수집함.
@@ -85,7 +85,11 @@ VLM(`photomissions/verify`)도 동일 provider 계열 사용한다.
 
 | 엔드포인트 | 예상 병목 | 원인 |
 |---|---|---|
-| photomissions/verify | 이미지 전처리(인코딩) 또는 모델 추론(decode) | 인코딩: 원본 해상도가 커서 이미지 인코더 통과 시간 증가. decode: 응답 텍스트가 순차 생성되는 구조적 특성 |
+| photomissions/verify | 이미지 전처리(인코딩, prefill) | 원본 해상도가 클수록 인코더가 처리할 픽셀 수·이미지 토큰 수가 늘어남. 이미지는 텍스트보다 토큰 수가 훨씬 많아 prefill 비중이 큼 |
+| photomissions/verify | 모델 추론(decode) | 응답 텍스트가 순차 생성되는 구조적 특성. 다만 출력이 짧아 텍스트 생성 엔드포인트보다 비중은 작을 것으로 예상 |
+| photomissions/verify | CDN 이미지 다운로드 | 서버 간 통신이라 빠를 것으로 예상되나, 원본 해상도가 크면 무시할 수 없을 수 있어 실측으로 확인 |
+
+> **사용자 업로드는 이 측정 구간 밖이다.** AI 서버는 이미지 파일이 아니라 `image_url`을 받아 CDN에서 내려받으므로, 클라이언트가 CDN에 업로드하는 시간은 AI 서버가 대기하는 시간이 아니다. 다만 "사진을 찍고 결과를 볼 때까지"의 사용자 체감 시간에는 포함되므로, 업로드 전 리사이즈(제출 항목 3)는 AI 서버 성능과 별개로 체감 시간 개선에 기여한다.
 | trips/place-selection, trips/course-recommendation | 모델 추론(decode) 또는 구조화 출력 파싱 | decode: 장소 목록(키워드 위주, 반영 카테고리·사용자 ID 등)을 생성하나, 후보 수가 많으면 항목 수에 비례해 여전히 토큰 수 증가 가능 |
 
 두 엔드포인트 공통으로, 외부 요인(TourAPI/Google Places 응답 지연, 프롬프트 길이)과 모델 내부 요인(decode 속도)이 병목 후보로 겹치며, 실측 후 어느 쪽이 실제 지배적인 병목인지 확정할 예정임.
