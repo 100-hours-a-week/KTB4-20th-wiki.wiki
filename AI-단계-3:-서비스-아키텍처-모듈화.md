@@ -544,10 +544,6 @@ Spring과 AI 서버는 HTTP REST API로 통신하며, 내부 서비스 간 호�
 ```json
 {
   "itinerary_id": "it_20260826_001",
-  "members": [
-    { "user_id": "u_daniel", "nickname": "Daniel" },
-    { "user_id": "u_jiyoung", "nickname": "지영" }
-  ],
   "places": [
     {
       "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
