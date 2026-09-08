@@ -387,13 +387,13 @@ class PhotoMissionGenerateRequest(BaseModel):
     {
       "mission_id": "ms_001",
       "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
-      "description": "지영님이 좋아하는 문화·역사 감성 살려 인증샷 찍기",
+      "description": "황리단길 한옥 골목 사진 찍기",
       "scope": "individual"
     },
     {
       "mission_id": "ms_002",
       "place_id": "ChIJw7w7w7w7w7wRZ1111111111",
-      "description": "다 같이 옥수수빵 들고 그룹 사진 찍기",
+      "description": "다 같이 옥수수빵 들고 사진 찍기",
       "scope": "group"
     }
   ]
@@ -416,7 +416,8 @@ class PhotoMissionGenerateResponse(BaseModel):
 
 - `scope`가 `group`이면 멤버 1명만 완료해도 전체 완료 처리, `individual`이면 각자 완료해야 한다.
 - `description`엔 의도적으로 인원수를 넣지 않는다. 등록 인원과 실제 참여 인원이 다를 수 있기 때문이다(예: 일정 겹침으로 일부만 참여).
-- `description`은 입력의 `selected_for`/`matched_preferences`를 반영해 개인화된 문구로 생성된다.
+- `description`은 수행할 행동만 담은 담백한 문구다. "지영님이 좋아하는 문화·역사 감성 살려 인증샷 찍기"처럼 선정 근거를 문장에 녹이지 않는다. "그룹 취향 '역사·유적'에서 만들어졌어요" 같은 근거 표시는 화면에서 별도 요소로 붙이며, 그 문구는 해당 장소의 `matched_preferences`를 프론트엔드가 한글 라벨로 변환해 조립한다.
+- `matched_preferences`는 문구에 직접 등장하지 않고 **미션의 소재를 정하는 데** 쓰인다(`FOOD`면 음식 사진, `HISTORY_CULTURE`면 건축물·유적 사진 등).
 
 ### 입력 (`POST /photomissions/{mission_id}/verify`)
 
