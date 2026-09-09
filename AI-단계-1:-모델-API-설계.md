@@ -621,7 +621,7 @@ curl -X POST https://ai.planit.internal/photomissions/generate \
 curl -X POST https://ai.planit.internal/photomissions/ms_001/verify \
   -H "Authorization: Bearer <internal-service-token>" \
   -H "Content-Type: application/json" \
-  -d '{ "image_url": "https://cdn.planit.internal/uploads/xyz.jpg", "place_id": "ChIJt3t3t3t3t3tRZ3333333333", "place_name": "첨성대", "place_coordinates": { "lat": 35.8347, "lng": 129.2192 }, "mission_description": "첨성대 배경으로 단체 사진 찍기" }'
+  -d '{ "image_url": "https://storage.planit.internal/uploads/xyz.jpg", "place_id": "ChIJt3t3t3t3t3tRZ3333333333", "place_name": "첨성대", "place_coordinates": { "lat": 35.8347, "lng": 129.2192 }, "mission_description": "첨성대 배경으로 단체 사진 찍기" }'
 ```
 
 **예시 응답 (HTTP 200)**
@@ -654,7 +654,7 @@ curl -X POST https://ai.planit.internal/photomissions/ms_001/verify \
   "request_id": "c82d5f13-0a4e-5g22-9f6d-8b3e0g1c4d55",
   "error": {
     "code": "INVALID_INPUT",
-    "message": "image_url must be from an allowed CDN domain"
+    "message": "image_url must be from an allowed storage domain"
   }
 }
 ```
