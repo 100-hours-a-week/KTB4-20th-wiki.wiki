@@ -13,7 +13,7 @@
 
 ## 설계 단계
 - [1단계: EC2 Docker Compose 초기 배포 설계](https://github.com/100-hours-a-week/KTB4-20th-wiki/wiki/%EC%9D%B8%ED%94%84%EB%9D%BC-%EC%84%A4%EA%B3%84)
-- 2단계: CI 파이프라인 설계
+- [2단계: CI 파이프라인 설계](https://github.com/100-hours-a-week/KTB4-20th-wiki/wiki/2%EB%8B%A8%EA%B3%84:-CI-%ED%8C%8C%EC%9D%B4%ED%94%84%EB%9D%BC%EC%9D%B8-%EC%84%A4%EA%B3%84)
 - 3단계: CD 파이프라인 설계
 <br />
 
