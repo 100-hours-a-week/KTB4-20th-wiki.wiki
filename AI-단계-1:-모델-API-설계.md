@@ -456,7 +456,7 @@ class VerifyRequest(BaseModel):
 
 - `place_id`/`place_name`/`place_coordinates`가 필요한 이유: 응답에 `landmark: {name, fact}`가 나가려면 "이 미션이 어느 장소를 겨냥한 것인지"를 AI가 알아야 하기 때문이다. `place_coordinates`는 사진의 EXIF GPS와 비교해 명백한 오답을 VLM 호출 전에 걸러내는 데도 쓰인다.
 - `mission_description`이 필요한 이유: 판정 기준이 "그 장소에 갔는가"가 아니라 "미션대로 찍었는가"이기 때문이다. AI 서버는 DB를 갖지 않아 경로의 `mission_id`만으로는 미션 내용을 조회할 수 없으므로, 백엔드가 요청에 실어 보낸다.
-- `image_url` 검증(SSRF 방지): 우리 CDN 도메인(`cdn.planit.internal` 등 허용 목록)에서 온 URL만 받고, 그 외는 422로 거부한다 — 임의 URL을 그대로 fetch하면 내부망을 스캔당할 수 있는 SSRF 위험이 있기 때문이다.
+- `image_url` 검증(SSRF 방지): 우리 저장소 도메인(`storage.planit.internal` 등 허용 목록)에서 온 URL만 받고, 그 외는 422로 거부한다 — 임의 URL을 그대로 fetch하면 내부망을 스캔당할 수 있는 SSRF 위험이 있기 때문이다.
 
 ### 출력 (`POST /photomissions/{mission_id}/verify`)
 
