@@ -410,13 +410,12 @@ GPS를 성공 판정에 쓰지 않는 이유: 위치가 맞아도 사진이 미�
 ```python
 class ExifCheckInput(BaseModel):
     image_url: str
-    target_lat: float
-    target_lng: float
+    place_coordinates: Coordinates   # 요청에서 받은 값 그대로
 ```
 
 입력 예시
 ```json
-{ "image_url": "https://planit-photos.s3.../xyz.jpg?X-Amz-Signature=...", "target_lat": 35.8347, "target_lng": 129.2192 }
+{ "image_url": "https://planit-photos.s3.../xyz.jpg?X-Amz-Signature=...", "place_coordinates": { "latitude": 35.8347, "longitude": 129.2192 } }
 ```
 
 출력 스키마
