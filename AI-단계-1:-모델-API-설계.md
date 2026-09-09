@@ -430,7 +430,7 @@ class PhotoMissionGenerateResponse(BaseModel):
 
 ```json
 {
-  "image_url": "https://cdn.planit.internal/uploads/xyz.jpg",
+  "image_url": "https://storage.planit.internal/uploads/xyz.jpg",
   "place_id": "ChIJt3t3t3t3t3tRZ3333333333",
   "place_name": "첨성대",
   "place_coordinates": { "lat": 35.8347, "lng": 129.2192 },
