@@ -433,7 +433,7 @@ class PhotoMissionGenerateResponse(BaseModel):
   "image_url": "https://planit-photos.s3.ap-northeast-2.amazonaws.com/uploads/xyz.jpg?X-Amz-Signature=...",
   "place_id": "ChIJt3t3t3t3t3tRZ3333333333",
   "place_name": "첨성대",
-  "place_coordinates": { "lat": 35.8347, "lng": 129.2192 },
+  "place_coordinates": { "latitude": 35.8347, "longitude": 129.2192 },
   "mission_description": "첨성대 배경으로 단체 사진 찍기"
 }
 ```
@@ -442,8 +442,8 @@ class PhotoMissionGenerateResponse(BaseModel):
 
 ```python
 class Coordinates(BaseModel):
-    lat: float
-    lng: float
+    latitude: float
+    longitude: float
 
 
 class VerifyRequest(BaseModel):
