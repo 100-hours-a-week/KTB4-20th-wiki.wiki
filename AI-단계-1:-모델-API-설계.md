@@ -430,7 +430,7 @@ class PhotoMissionGenerateResponse(BaseModel):
 
 ```json
 {
-  "image_url": "https://storage.planit.internal/uploads/xyz.jpg",
+  "image_url": "https://planit-photos.s3.ap-northeast-2.amazonaws.com/uploads/xyz.jpg?X-Amz-Signature=...",
   "place_id": "ChIJt3t3t3t3t3tRZ3333333333",
   "place_name": "첨성대",
   "place_coordinates": { "lat": 35.8347, "lng": 129.2192 },
@@ -456,7 +456,9 @@ class VerifyRequest(BaseModel):
 
 - `place_id`/`place_name`/`place_coordinates`가 필요한 이유: 응답에 `landmark: {name, fact}`가 나가려면 "이 미션이 어느 장소를 겨냥한 것인지"를 AI가 알아야 하기 때문이다. `place_coordinates`는 사진의 EXIF GPS와 비교해 명백한 오답을 VLM 호출 전에 걸러내는 데도 쓰인다.
 - `mission_description`이 필요한 이유: 판정 기준이 "그 장소에 갔는가"가 아니라 "미션대로 찍었는가"이기 때문이다. AI 서버는 DB를 갖지 않아 경로의 `mission_id`만으로는 미션 내용을 조회할 수 없으므로, 백엔드가 요청에 실어 보낸다.
-- `image_url` 검증(SSRF 방지): 우리 저장소 도메인(`storage.planit.internal` 등 허용 목록)에서 온 URL만 받고, 그 외는 422로 거부한다 — 임의 URL을 그대로 fetch하면 내부망을 스캔당할 수 있는 SSRF 위험이 있기 때문이다.
+- `image_url`의 형태: 사진은 S3에 저장되고 백엔드 DB에는 object 키만 남으므로, 백엔드가 요청 시점에 그 키로 presigned URL을 만들어 전달한다.
+- `image_url` 검증(SSRF 방지): 허용 목록에 등록한 S3 버킷 호스트(`planit-photos.s3.ap-northeast-2.amazonaws.com`)에서 온 URL만 받고, 그 외는 422로 거부한다 (임의 URL을 그대로 fetch하면 내부망을 스캔당할 수 있는 SSRF 위험이 있기 때문이다.)
+- presigned URL은 그 자체가 접근 권한이므로, 만료를 짧게(수 분) 두고 요청 로그에 URL 전체를 남기지 않는다. AI 서버는 요청을 받는 즉시 이미지를 가져오므로 짧은 만료로 충분하다.
 
 ### 출력 (`POST /photomissions/{mission_id}/verify`)
 
