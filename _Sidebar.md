@@ -18,8 +18,7 @@
 ## 클라우드
  
 - [[1단계: EC2 Docker Compose 초기 배포 설계|Cloud-Wiki]]
-
-
+- [[2단계: CI 파이프라인 설계|2단계:-CI-파이프라인-설계]]
 
 
 <details>
