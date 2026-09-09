@@ -416,7 +416,7 @@ class ExifCheckInput(BaseModel):
 
 입력 예시
 ```json
-{ "image_url": "https://cdn.../xyz.jpg", "target_lat": 35.8347, "target_lng": 129.2192 }
+{ "image_url": "https://storage.../xyz.jpg", "target_lat": 35.8347, "target_lng": 129.2192 }
 ```
 
 출력 스키마
@@ -460,7 +460,7 @@ class VerifyInput(BaseModel):
 
 입력 예시
 ```json
-{ "image_url": "https://cdn.../xyz.jpg", "mission_description": "첨성대 배경으로 단체 사진 찍기", "target_place_name": "첨성대" }
+{ "image_url": "https://storage.../xyz.jpg", "mission_description": "첨성대 배경으로 단체 사진 찍기", "target_place_name": "첨성대" }
 ```
 
 출력 스키마
