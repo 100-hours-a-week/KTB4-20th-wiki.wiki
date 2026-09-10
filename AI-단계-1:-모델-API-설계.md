@@ -104,7 +104,7 @@
 필수/선택 여부를 읽는 규칙은 "공통 사항" 참고.
 
 ```python
-enum E_Region(BaseModel):
+enum E_Region(str, Enum):
     SEOUL: '서울',
     INCHEON: '인천',
     // TODO: 프론트엔드 "여행 지역" 리스트 기준 타입 정의 필요
