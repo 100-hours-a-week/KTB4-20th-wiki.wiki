@@ -79,7 +79,10 @@
 
 ```json
 {
-        "region": E_Region, // TODO: 필수, E_Region 정의 필요
+        "region": "region": {
+            "name": E_Region,  // TODO: 필수, E_Region 정의 필요
+            "location": { "latitude": float, "longitude": float },
+        },
         "date_range": {
             "start_date": str, // 필수, ISO 8601 calendar date("YYYY-MM-DD") 형식
             "end_date": str, // 필수, ISO 8601 calendar date("YYYY-MM-DD") 형식            
@@ -105,6 +108,14 @@ enum E_Region(BaseModel):
     SEOUL: '서울',
     INCHEON: '인천',
     // TODO: 프론트엔드 "여행 지역" 리스트 기준 타입 정의 필요
+
+class Location(BaseModel):
+    latitude: float
+    longitude: float
+
+class Region(BaseModel):
+    name: E_Region
+    location: Location
 
 class DateRange(BaseModel):
     start: str  # YYYY-MM-DD
