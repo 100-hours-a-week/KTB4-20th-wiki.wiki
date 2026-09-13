@@ -1,6 +1,7 @@
 ## 2단계 CI 파이프라인 설계
-> 플랜잇 V1은 PR에서 Test·Build·Docker Image Build를 통과한 변경만 main에 병합한다. 
-> 병합 후에는 main의 실제 커밋을 다시 검증하고, 생성한 이미지를 ECR에 저장한다. 
+> 플랜잇 V1은 **feat → dev → main**으로 코드를 통합한다.
+> dev와 main에 들어오는 PR에서 Test·Build·Docker Image Build를 통과해야 한다.
+> main 병합 후에는 실제 커밋을 다시 검증하고, 생성한 이미지를 ECR에 저장한다. 
 > 이것을 이번 CI의 완료 기준으로 정한다.
 
 ## 1. 플랜잇에 CI가 필요한 이유
@@ -24,6 +25,8 @@ AI·풀스택·클라우드가 각 부분을 개발하므로 화면과 API, AI�
 전체 화면 E2E, 실제 LLM 품질 평가, 여러 저장소의 이미지를 조합하는 전체 통합 테스트는 
 초기 CI에 포함하지 않는다. CI 통과가 전체 서비스 동작을 보장하는 것은 아니다.
 
+<br> 
+
 ## 2. CI 도구와 실행 환경
 ### GitHub Actions를 사용한다.
 소스 코드를 GitHub에서 관리하므로 PR 안에서 검증 결과를 확인하고
@@ -44,3 +47,62 @@ AI·풀스택·클라우드가 각 부분을 개발하므로 화면과 API, AI�
 | Self-hosted Runner | CI 서버와 PR 실행 환경의 격리를 직접 관리해야 하므로 제외 | 
 
 Public 저장소의 표준 GitHub-hosted Runner 실행은 무료이다. 
+
+<br> 
+
+## 3. Branch와 CI Trigger 정책
+### Feature → dev → main으로 통합한다
+플랜잇에서는 설문 화면, 취향 전달 API, AI 입력 처리가 함께 맞아야 일정 생성 기능을 완성할 수 있다.
+개별 기능이 CI를 통과한 시점과 관련 기능을 함께 확인해 main에 반영할 시점을 구분하기 위해 
+dev를 기능 통합 브랜치로 둔다.
+
+| Branch | 역할 |
+| --- | --- |
+| feat/* | 최신 dev에서 분기하여 개별 기능 개발 |
+| dev | 검증된 기능을 모으로 관련 변경의 연동을 확인 | 
+| main | dev에서 통합한 변경중 반영 준비가 끝난 코드 관리 |
+
+PR 검토 단계가 하나 늘어나지만 여러 변경을 함께 확인한 뒤 main에 반영할 수 있는 이점을 선택한다. 
+FE·BE·AI는 각 저장소에 dev를 두며, API 명세와 관련 변경을 담당자끼리 함께 확인할 수 있도록 한다.
+dev 브랜치 자체가 서비스의 자동 통합 테스트나 별도 실행환경을 만들어 주는 것은 아니다.
+
+| Trigger | 실행 작업 | 필요한 이유 |
+| --- | --- | --- |
+| feat/* → dev PR | Test → Build → Docker Image Build | 새 기능이 기존 dev 코드와 합쳐져도 검증을 통과하는지 확인 |
+| dev → main PR | 저장소 전체 Test → Build → Docker Image Build | 통합된 기능이 main에 들어가기 전에 최종 품질 Gate 적용 |
+| main push | Test → Build → Docker Image Build → ECR push | main에 확정된 커밋으로 검증된 이미지 생성 |
+| Feat push | 별도 실행 없음. 열린 PR의 변경을 PR CI로 검증 | 같은 변경의 중복 실행을 줄임 |
+| dev push | 별도 실행 없음. 열린 dev → main PR이 있으면 해당 PR CI는 재실행| dev push와 dev → main PR에서 동일한 검증이 중복 실행되는 것을 방지 |
+| Git Tag 생성 | 실행하지 않음 | V1은 커밋 기반 이미지 태그 사용 |
+
+두 PR 단계는 모두 해당 저장소의 전체 테스트를 실행한다. dev 대상 PR은 기능 통합 가능성을,
+main 대상 PR은 통합 결과의 최종 반영 가능성을 판단한다. main 대상 PR을 열기 전에는 
+관련 FE·BE·AI 변경의 연동 확인도 마친다.
+
+PR 병합으로 main이 변경되면 main Push CI를 실행한다. PR 단계에서는 병합 가능 여부를 검증하고,
+main에서는 실제로 확정된 커밋을 다시 검증한다. ECR에는 배포 대상이 되는 main의 검증된 이미지만
+Push하며, PR과 dev 단계에서는 이미지를 저장하지 않는다.
+
+### CI 성공을 dev와 main의 병합 조건으로 설정한다
+각 서비스의 dev와 main 모두에 다음 규칙을 적용한다.
+- PR을 통해서만 병합하고, 리뷰어 1명 이상의 승인을 받는다.
+- 최신 대상 브랜치를 반영한 상태에서 Test·Build·Image Build가 모두 성공해야 한다.
+- 필수 검증이 실패하거나 완료되지 않은 경우 PR 병합을 차단한다.
+- 직접 push, 강제 push 등으로 검증을 건너뛰지 않는다.
+
+main 브랜치는 같은 저장소의 dev → main PR을 통해서만 변경할 수 있도록 제한한다. 
+dev → main은 Merge Commit 방식으로 병합하여 dev에서 main으로 반영된 이력을 유지한다.
+
+<br>
+
+## 4. Build / Test / Image Build 단계 명시
+### 저장소별로 독립 실행한다
+FE·BE·AI는 기술 스택과 결과물이 다르므로 각 저장소에 CI를 둔다. 
+서로 다른 저장소의 CI는 동시에 실행할 수 있지만 한 저장소 안에는
+Test → Build → Image Build 순서를 지킨다. 앞 단계에서 실패하면
+불필요한 후속 작업을 하지 않기 위함이다.
+
+각 저장소에는 dev·main 대상 PR을 검증하는 ci-pr.yml과 main 이미지 발행용 ci-main.yml을 
+.github/workflows/ 아래에 둔다. PR에서는 최신 변경만 검증하면 되므로 새 코드가 push되면
+이전 CI를 취소하고, main에서는 각 커밋별 Docker 이미지를 ECR에 남겨야 하므로 이전 CI를 
+취소하지 않고 끝까지 실행한다.
