@@ -404,17 +404,21 @@ class PhotoMissionGenerateRequest(BaseModel):
       "mission_id": "ms_001",
       "place_id": "ChIJq6q6q6q6q6qRZ0000000000",
       "description": "황리단길 한옥 골목 사진 찍기",
-      "scope": "individual"
+      "scope": "individual",
+      "primary_category": "HISTORY_CULTURE"
     },
     {
       "mission_id": "ms_002",
       "place_id": "ChIJw7w7w7w7w7wRZ1111111111",
       "description": "다 같이 옥수수빵 들고 사진 찍기",
-      "scope": "group"
+      "scope": "group",
+      "primary_category": "FOOD"
     }
   ]
 }
 ```
+- primary_category가 필요한 이유: verify 응답에서 message를 없애면서, 등급별 안내 문구("사진에서 유적지가 확인됐어요" 등)를 프론트엔드가 조립하게 됐다. 그 문구는 미션의 카테고리에 따라 달라진다.
+- primary_category를 정하는 방법: places[].matched_preferences[0]에서 코드로 직접 뽑는다(비어 있으면 null). 4단계 미션 생성 프롬프트에도 "여러 개면 첫 번째를 주 소재로 삼는다"는 지시가 있어 모델 출력과 대체로 일치하지만, primary_category는 그 출력과 무관하게 항상 규칙으로 결정한다.
 
 **타입 정의**
 
@@ -424,6 +428,7 @@ class Mission(BaseModel):
     place_id: str
     description: str
     scope: Literal["group", "individual"]
+    primary_category: T_Preference | None  # 대표 카테고리. matched_preferences가 비어 있으면 null
 
 
 class PhotoMissionGenerateResponse(BaseModel):
