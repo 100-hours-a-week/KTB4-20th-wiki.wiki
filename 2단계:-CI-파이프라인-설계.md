@@ -36,4 +36,11 @@ AI·풀스택·클라우드가 각 부분을 개발하므로 화면과 API, AI�
 | AWS CodeBuild | 서버 관리 없이 AWS에서 빌드 가능. <br> 빌드 프로젝트·IAM·GitHub 연결 설정 필요 | 현재 검증은 AWS 내부 자원에 접속할 필요가 없어 제외 |
 
 ### GitHub-Hosted Runner를 사용한다.
-플랜잇은 AI 모델을 직접 실핼하지 않고 외부 LLM을 사용하며, CI에서는 외부 응답을 정해진 테스트 데이터로 진행한다. CI Runner에 GPU가 필요하지 않고, 실제 운영 서버에 접근이 필요하지 않다.
+플랜잇은 AI 모델을 직접 실행하지 않고 외부 LLM을 사용하며, CI에서는 외부 LLM의 응답을 정해진 테스트 데이터로 대체한다. 따라서 CI Runner에 GPU가 필요하지 않고, 실제 운영 서버에 접근할 필요도 없다.
+
+| 후보 | 플랜잇에서의 판단 |
+| --- | --- |
+| GitHub-Hosted Runner | Github가 머신을 관리하고 Job마다 새 환경을 제공하므로 선택 |
+| Self-hosted Runner | CI 서버와 PR 실행 환경의 격리를 직접 관리해야 하므로 제외 | 
+
+Public 저장소의 표준 GitHub-hosted Runner 실행은 무료이다. 
