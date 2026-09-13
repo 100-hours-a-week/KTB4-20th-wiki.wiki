@@ -497,15 +497,19 @@ class VerifyOutput(BaseModel):
 ```
 
 **등급 변환 규칙**
+
 match_score를 구간에 따라 success/retry/fail로 매핑한다. 이분법이 아니라 애매한 신뢰도 구간을 retry로 따로 두어, 사용자가 왜 실패했는지 납득할 수 있게 한다. 구체적 임계값은 실측 전이므로 정하지 않고, 2단계에서 평가셋으로 확정한다.
 
 **reason**
+
 ①단계(장소/EXIF 사전 확인)에서 GPS가 명백히 불일치해 조기 반려되는 경우, ②단계(이 절)를 거치지 않고 같은 출력 형태로 result="fail", reason="location_mismatch"가 바로 반환된다. 그 외의 모든 경우 reason은 null이다.
 
 **message는 이 출력에 포함하지 않는다**
+
 AI 서버는 미션이 어떤 카테고리(유적/음식/활동 등)인지 모른다 — VerifyInput에 matched_preferences가 없기 때문이다. 문구는 프론트엔드가 result/reason과, generate 응답의 Mission.primary_category를 조합해 만든다.
 
 **다음 모듈과의 연결**
+
 이 출력이 photomissions/{mission_id}/verify 엔드포인트의 최종 응답이 된다.
 
 
