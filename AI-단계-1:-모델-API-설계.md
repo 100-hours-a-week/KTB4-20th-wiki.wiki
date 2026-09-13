@@ -473,35 +473,89 @@ class VerifyRequest(BaseModel):
 
 ### 출력 (`POST /photomissions/{mission_id}/verify`)
 
-**응답 예시 (HTTP 200)**
+**응답 예시 — 성공 (HTTP 200)**
 
 ```json
 {
   "result": "success",
   "match_score": 0.92,
-  "landmark": { "name": "첨성대", "fact": "신라시대 천문관측대로 알려진..." },
-  "message": "사진에서 유적지가 확인됐어요"
+  "detected_labels": [
+    { "name": "유적", "matched": true },
+    { "name": "고분", "matched": true },
+    { "name": "잔디", "matched": false },
+    { "name": "하늘", "matched": false }
+  ],
+  "landmark_confidence": 0.96,
+  "retry_hint": null
+}
+```
+
+**응답 예시 — 재시도 (HTTP 200)**
+
+```json
+{
+  "result": "retry",
+  "match_score": 0.58,
+  "detected_labels": [
+    { "name": "잔디", "matched": true },
+    { "name": "사람", "matched": false },
+    { "name": "하늘", "matched": false },
+    { "name": "나무", "matched": false }
+  ],
+  "landmark_confidence": 0.71,
+  "retry_hint": "건물이나 유적이 사진의 절반 이상 차지하도록 한 발 물러나서 다시 찍어보세요."
+}
+```
+
+**응답 예시 — 실패, GPS 조기 반려 (HTTP 200)**
+
+```json
+{
+  "result": "fail",
+  "reason": "location_mismatch",
+  "match_score": 0.0,
+  "detected_labels": [],
+  "landmark_confidence": null,
+  "retry_hint": null
+}
+```
+
+**응답 예시 — 실패, VLM 판정 (HTTP 200)**
+
+```json
+{
+  "result": "fail",
+  "match_score": 0.31,
+  "detected_labels": [
+    { "name": "실내", "matched": false },
+    { "name": "테이블", "matched": false },
+    { "name": "사람", "matched": false }
+  ],
+  "landmark_confidence": null,
+  "retry_hint": null
 }
 ```
 
 **타입 정의**
 
 ```python
-class Landmark(BaseModel):
-    name: str
-    fact: str
+class DetectedLabel(BaseModel):
+    name: str      # 사진에서 알아본 것 (일반명사)
+    matched: bool  # 미션 조건과 관계있는지 — 화면 강조 표시에 쓰임
 
 
 class VerifyResponse(BaseModel):
     result: Literal["success", "retry", "fail"]
-    match_score: float          # 0~1
-    landmark: Landmark | None   # 랜드마크 인식 성공 시에만 채워짐
-    message: str
+    reason: Literal["location_mismatch"] | None = None
+    match_score: float
+    detected_labels: list[DetectedLabel]  # 빈 배열 허용 (GPS 조기 반려 시 빈 배열)
+    landmark_confidence: float | None     # 인식 신뢰도가 임계값 미만이면 null
+    retry_hint: str | None                # retry가 아니면 null
 ```
 
-- `result`: `success` | `retry` | `fail` 3단계. 이분법(성공/실패)이 아니라 애매한 신뢰도 구간을 `retry`로 따로 둔다.
-- `landmark`: 랜드마크 인식에 성공했을 때만 채워지는 nullable 필드. `name`은 요청으로 받은 `place_name`을 그대로 반영하고, `fact`만 LLM이 새로 생성한다.
-- `match_score`가 애매한 구간일 때 `retry`로 분류하는 임계값은 2단계에서 평가셋으로 확정한다.
+- `reason`: 등급과 별개로 "왜"를 구분한다. `location_mismatch`는 GPS로 명백한 불일치가 확인돼 VLM 호출 없이 조기 반려된 경우에만 채워진다. 일반적인 VLM 판정 결과에는 없다(`null`).
+- `message`는 **없앴다.** 기존엔 `"사진에서 유적지가 확인됐어요"`처럼 대상이 고정된 문장을 AI가 반환했는데, AI는 이 미션이 어떤 카테고리(유적/음식/활동 등)인지 모른다 — `verify` 요청에 `matched_preferences`가 없기 때문이다. 반면 프론트엔드는 미션 카드를 만들 때 이미 그 값을 갖고 있다(`photomissions/generate` 응답의 `Mission.primary_category`, 아래 교체 6 참고). 문장 조립에 필요한 재료가 이미 프론트에 있으므로, AI가 문장을 만들어 보냈다가 다시 받는 왕복을 없앴다.
+- `detected_labels`/`landmark_confidence`/`retry_hint`: 4단계 파이프라인의 6번 단계(VLM 판정)가 한 번의 호출로 함께 산출하는 값이다. 각 필드의 의미는 4단계 "프롬프트" 절 참고
 
 ## ✅ 해당 API가 서비스 전체 구조에서 차지하는 역할과 연동 관계에 대한 설명
 
