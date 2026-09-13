@@ -383,14 +383,16 @@ class Mission(BaseModel):
     place_id: str
     description: str
     scope: Literal["group", "individual"]
+    primary_category: T_Preference | None  # matched_preferences[0], 비어 있으면 null
 ```
 
 출력 예시
 ```json
-{ "mission_id": "ms_002", "place_id": "ChIJq6q6q6q6q6qRZ0000000000", "description": "황리단길 한옥 골목 사진 찍기", "scope": "individual" }
+{ "mission_id": "ms_002", "place_id": "ChIJq6q6q6q6q6qRZ0000000000", "description": "황리단길 한옥 골목 사진 찍기", "scope": "individual", "primary_category": "HISTORY_CULTURE" }
 ```
 
-- 출력에서만 `place_id`로 이름이 바뀐다. `mission_id`와 나란히 놓이는 자리라 그냥 `id`면 어느 쪽 id인지 알 수 없기 때문이다.
+- primary_category는 이 단계(LLM)의 출력이 아니다. matched_preferences의 첫 번째 값을 그대로 옮기는 규칙이며, 응답을 최종 조립하는 시점에 결정론적으로 채워진다. (①단계의 scope 판정과 같은 성격이다 — 규칙으로 답이 정해지는 판단이므로 모델에 맡기지 않는다.)
+- 프론트엔드가 verify 응답의 안내 문구를 조립할 때 이 값으로 카테고리를 판단한다.
 
 다음 모듈과의 연결: 이 출력이 `photomissions/generate` 엔드포인트 최종 응답(`missions[]`)이 됨
 
@@ -464,26 +466,47 @@ class VerifyInput(BaseModel):
 
 출력 스키마
 ```python
-class Landmark(BaseModel):
-    name: str
-    fact: str
+class DetectedLabel(BaseModel):
+    name: str      # 사진에서 알아본 것 (일반명사)
+    matched: bool  # 미션 조건과 관계있는지
 
 
 class VerifyOutput(BaseModel):
-    match_score: float
     result: Literal["success", "retry", "fail"]
-    landmark: Landmark | None
-    message: str
+    reason: Literal["location_mismatch"] | None = None
+    match_score: float
+    detected_labels: list[DetectedLabel]  # 빈 배열 허용
+    landmark_confidence: float | None     # 임계값 미만이면 null
+    retry_hint: str | None                # retry가 아니면 null
 ```
 
 출력 예시
 ```json
-{ "match_score": 0.92, "result": "success", "landmark": { "name": "첨성대", "fact": "신라시대 천문관측대" }, "message": "사진에서 유적지가 확인됐어요" }
+{
+  "result": "success",
+  "match_score": 0.92,
+  "detected_labels": [
+    { "name": "유적", "matched": true },
+    { "name": "고분", "matched": true },
+    { "name": "잔디", "matched": false },
+    { "name": "하늘", "matched": false }
+  ],
+  "landmark_confidence": 0.96,
+  "retry_hint": null
+}
 ```
 
-등급 변환 규칙: `match_score`를 구간에 따라 success / retry / fail로 매핑한다. 이분법(성공/실패)이 아니라 애매한 신뢰도 구간을 `retry`로 따로 두어, 사용자가 왜 실패했는지 납득할 수 있게 한다. 구체적 임계값은 실측 전이므로 정하지 않고, 2단계에서 평가셋으로 확정한다(1·2단계 문서와 동일한 기준).
+**등급 변환 규칙**
+match_score를 구간에 따라 success/retry/fail로 매핑한다. 이분법이 아니라 애매한 신뢰도 구간을 retry로 따로 두어, 사용자가 왜 실패했는지 납득할 수 있게 한다. 구체적 임계값은 실측 전이므로 정하지 않고, 2단계에서 평가셋으로 확정한다.
 
-다음 모듈과의 연결: 이 출력이 `photomissions/{mission_id}/verify` 엔드포인트 최종 응답이 됨
+**reason**
+①단계(장소/EXIF 사전 확인)에서 GPS가 명백히 불일치해 조기 반려되는 경우, ②단계(이 절)를 거치지 않고 같은 출력 형태로 result="fail", reason="location_mismatch"가 바로 반환된다. 그 외의 모든 경우 reason은 null이다.
+
+**message는 이 출력에 포함하지 않는다**
+AI 서버는 미션이 어떤 카테고리(유적/음식/활동 등)인지 모른다 — VerifyInput에 matched_preferences가 없기 때문이다. 문구는 프론트엔드가 result/reason과, generate 응답의 Mission.primary_category를 조합해 만든다.
+
+**다음 모듈과의 연결**
+이 출력이 photomissions/{mission_id}/verify 엔드포인트의 최종 응답이 된다.
 
 
 ### 모듈 간 인터페이스 설계
