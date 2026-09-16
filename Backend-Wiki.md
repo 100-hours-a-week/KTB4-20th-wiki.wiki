@@ -118,9 +118,9 @@ deploy |
 <br />
 
 ## ERD
-> ERD 이미지 또는 링크 삽입
 > <img alt="KTB-20th-project (1)" src="https://github.com/user-attachments/assets/bfd2278a-0734-43ce-b031-64062a1d793e" />
-> https://www.erdcloud.com/d/MZ3aqK8oCmXSKtteZ
+> [ERD Cloud] (https://www.erdcloud.com/d/MZ3aqK8oCmXSKtteZ)
+
 <br />
 
 ## API
