@@ -3,7 +3,7 @@
 ## 서비스 및 저장소
 
 - 서비스 URL: 배포 후 추가 예정
-- Frontend Repository: https://github.com/100-hours-a-week/KTB4-20th-FE
+- [Frontend Repository](https://github.com/100-hours-a-week/KTB4-20th-FE)
 ## 목차
 
 - [프로젝트 개요](#프로젝트-개요)
