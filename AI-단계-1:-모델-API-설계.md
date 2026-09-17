@@ -483,14 +483,14 @@ class VerifyRequest(BaseModel):
 ```json
 {
   "result": "success",
-  "match_score": 0.92,
+  "match_score": 92,
   "detected_labels": [
     { "name": "유적", "matched": true },
     { "name": "고분", "matched": true },
     { "name": "잔디", "matched": false },
     { "name": "하늘", "matched": false }
   ],
-  "landmark_confidence": 0.96,
+  "landmark_confidence": 96,
   "retry_hint": null
 }
 ```
@@ -500,14 +500,14 @@ class VerifyRequest(BaseModel):
 ```json
 {
   "result": "retry",
-  "match_score": 0.58,
+  "match_score": 58,
   "detected_labels": [
     { "name": "잔디", "matched": true },
     { "name": "사람", "matched": false },
     { "name": "하늘", "matched": false },
     { "name": "나무", "matched": false }
   ],
-  "landmark_confidence": 0.71,
+  "landmark_confidence": 71,
   "retry_hint": "건물이나 유적이 사진의 절반 이상 차지하도록 한 발 물러나서 다시 찍어보세요."
 }
 ```
@@ -518,7 +518,7 @@ class VerifyRequest(BaseModel):
 {
   "result": "fail",
   "reason": "location_mismatch",
-  "match_score": 0.0,
+  "match_score": 0,
   "detected_labels": [],
   "landmark_confidence": null,
   "retry_hint": null
@@ -530,7 +530,7 @@ class VerifyRequest(BaseModel):
 ```json
 {
   "result": "fail",
-  "match_score": 0.31,
+  "match_score": 31,
   "detected_labels": [
     { "name": "실내", "matched": false },
     { "name": "테이블", "matched": false },
