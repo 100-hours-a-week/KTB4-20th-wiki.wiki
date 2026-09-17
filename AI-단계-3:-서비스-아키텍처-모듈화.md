@@ -484,14 +484,14 @@ class VerifyOutput(BaseModel):
 ```json
 {
   "result": "success",
-  "match_score": 0.92,
+  "match_score": 92,
   "detected_labels": [
     { "name": "유적", "matched": true },
     { "name": "고분", "matched": true },
     { "name": "잔디", "matched": false },
     { "name": "하늘", "matched": false }
   ],
-  "landmark_confidence": 0.96,
+  "landmark_confidence": 96,
   "retry_hint": null
 }
 ```
@@ -593,15 +593,28 @@ Spring과 AI 서버는 HTTP REST API로 통신하며, 내부 서비스 간 호�
 
 ```json
 {
-  "image_url": "...",
+  "image_url": "https://planit-photos.s3.ap-northeast-2.amazonaws.com/uploads/xyz.jpg?X-Amz-Signature=...",
   "place_id": "ChIJt3t3t3t3t3tRZ3333333333",
   "place_name": "첨성대",
-  "place_coordinates": { "lat": 35.8347, "lng": 129.2192 },
+  "place_coordinates": { "latitude": 35.8347, "longitude": 129.2192 },
   "mission_description": "첨성대 배경으로 단체 사진 찍기"
 }
 ```
 
-응답: `{ "result": "success" | "retry" | "fail", "match_score": 0.92, "landmark": { "name": "...", "fact": "..." }, "message": "..." }`
+응답
+
+```json
+{
+  "result": "success",
+  "match_score": 92,
+  "detected_labels": [
+    { "name": "유적", "matched": true },
+    { "name": "고분", "matched": true }
+  ],
+  "landmark_confidence": 96,
+  "retry_hint": null
+}
+```
 
 **역방향 인터페이스: AI 서버 → Spring**
 
