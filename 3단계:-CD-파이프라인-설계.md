@@ -279,3 +279,10 @@ Secret을 변경하는 배포라면 이전 애플리케이션으로 되돌려도
 > CI는 이미지 발행, CD는 운영 명령 실행, EC2는 이미지 실행 성정 조회에 필요한 권한만 가진다. <Br>
 > 장기 AWS Access Key와 배포용 SSH Key는 사용하지 않는다. 
 
+## 8. 전체 CI/CD 파이프라인
+FE·BE·AI는 각 저장소에서 자신의 서비스를 자동 배포한다. main CI와 <br>
+ECR Push가 성공하면 CD를 실행하고, 신규 버전 검증 후 트래픽을 전환한다.
+
+<p align="center">
+  <img width="600" alt="mermaid-diagram (1)" src="https://github.com/user-attachments/assets/07b41056-b13c-407d-be23-be7ed0c41c87" />
+</p>
